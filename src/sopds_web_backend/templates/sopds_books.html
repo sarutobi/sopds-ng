@@ -73,20 +73,19 @@
                     <b>{% trans "Book title:" %}</b> {{ b.title }} <br>
                     <b>{% trans "Language:" %}</b> {{ b.lang }} <br>
                     {% if b.authors %}
-                    <b>{% trans "Authors:" %}</b>{% for a in b.authors %} <a href="{% url "web:searchbooks" %}?searchtype=a&searchterms={{a.id}}">{{a.full_name}}</a>{% if not forloop.last %},{%endif%} {%endfor%}<br>
+                    <b>{% trans "Authors:" %}</b>{% for a in b.authors %} <a href="{% url "web:searchbooks" %}?searchtype=a&searchterms={{a.id}}\">{{a.full_name}}</a>{% if not forloop.last %},{%endif%} {%endfor%}<br>
                     {% endif %}
                     {% if b.genres %}
-                    <b>{% trans "Genres:" %}</b>{% for g in b.genres %} <a href="{% url "web:searchbooks" %}?searchtype=g&searchterms={{g.id}}">{{g.subsection}}</a>{% if not forloop.last %},{%endif%} {%endfor%} <br>
+                    <b>{% trans "Genres:" %}</b>{% for g in b.genres %} <a href="{% url "web:searchbooks" %}?searchtype=g&searchterms={{g.id}}\">{{g.subsection}}</a>{% if not forloop.last %},{%endif%} {%endfor%} <br>
                     {% endif %}
                     {% if b.series %}
-                    <b>{% trans "Series:" %}</b> {% for s in b.series %} <a href="{% url "web:searchbooks" %}?searchtype=s&searchterms={{s.id}}">{{s.ser}}</a>{% if not forloop.last %},{%endif%} {%endfor%} <br>
-                    <b>{% trans "No in Series:" %}</b> {% for s in b.ser_no %}{{s.ser_no}}{% if not forloop.last %},{%endif%} {%endfor%} <br>
+                    <b>{% trans "Series:" %}</b> {% for s in b.series %} <a href="{% url "web:searchbooks" %}?searchtype=s&searchterms={{s.id}}\">{{s.ser}} {% if s.no %}({{s.no}}){% endif %}</a>{% if not forloop.last %},{%endif%} {%endfor%} <br>
                     {% endif %}
                     <b>{% trans "File:" %}</b> {{ b.path }}/{{ b.filename }} <br>
                     <b>{% trans "File size:" %}</b> {{ b.filesize | filesizeformat }}<br>
                     <b>{% trans "Changes date:" %}</b> {{ b.docdate }} <br>
                     {% if b.doubles > 0 %}
-                    <b>{% trans "Doubles for book:" %}</b> <a href="{% url "web:searchbooks" %}?searchtype=d&searchterms={{b.id}}">{{ b.title }} ({{b.doubles}}шт.)</a><br>
+                    <b>{% trans "Doubles for book:" %}</b> <a href="{% url "web:searchbooks" %}?searchtype=d&searchterms={{b.id}}\">{{ b.title }} ({{b.doubles}}шт.)</a><br>
                     {% endif %}
                     {% if b.readtime %}
                     <b>{% trans "Read date:" %}</b> <i class="fi-clock"></i> <span class="label small">{{ b.readtime }}</span><br>
@@ -95,7 +94,7 @@
                 {% if b.annotation %}
                 <div class="sopds-annotation" style="font-size:70%">
                     <div class="sopds-annotation-text">{{ b.annotation }}</div>
-                    <a href="#" class="sopds-annotation-toggle" data-label-more="{% trans "Show more" %}" data-label-less="{% trans "Show less" %}">{% trans "Show more" %}</a>
+                    <a href="#" class="sopds-annotation-toggle" data-label-more="{% trans "Show more" %}">{% trans "Show more" %}</a>
                 </div>
                 {% endif %}
             </div><!-- cell -->
