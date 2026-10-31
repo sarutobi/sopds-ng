@@ -99,8 +99,9 @@ sudo -u sopds tar -xzf /tmp/sopds-ng.tar.gz -C /opt/sopds-ng/app
 ```bash
 export DATA_ROOT=/opt/sopds-ng/data
 sudo -u sopds bash /opt/sopds-ng/app/deploy.sh
+sudo chmod +x /opt/sopds-ng/app/start_server.sh
 ```
-**Что делает deploy.sh:** устанавливает зависимости через `uv`, генерирует `secret_key`, собирает статику и запускает миграции.
+**Что делает deploy.sh:** устанавливает зависимости через `uv`, генерирует `secret_key`, собирает статику и запускает миграции. Также в корне приложения используется скрипт `start_server.sh`, который запускает Gunicorn и вызывается systemd-сервисом.
 
 После завершения укажите пароль БД в `.env` вручную:
 ```bash

@@ -15,7 +15,7 @@ Environment=SOPDS_ROOT=/opt/sopds-ng
 Environment=DATA_ROOT=/opt/sopds-ng/data
 Environment=PYTHONDONTWRITEBYTECODE=1
 
-ExecStart=/opt/sopds-ng/scripts/start_server.sh
+ExecStart=/opt/sopds-ng/app/start_server.sh
 
 Restart=on-failure
 RestartSec=5s

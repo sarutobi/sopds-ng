@@ -19,8 +19,10 @@ mkdir -p "$DATA_ROOT/log/"
 SECRET_KEY_FILE="${SECRET_KEY_FILE:-$DATA_ROOT/secret_key.txt}"
 if [ ! -f "$SECRET_KEY_FILE" ]; then
     echo "Generating secret key..."
-    "$SOPDS_ROOT/.venv/bin/python" -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())' > "$SECRET_KEY_FILE"
+    "$SOPDS_ROOT/.venv/bin/python" -c 'from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())' >"$SECRET_KEY_FILE"
 fi
+
+cd "$SOPDS_ROOT/app"
 
 # --- Подготовка БД и статики ---
 echo "Running database migrations..."
