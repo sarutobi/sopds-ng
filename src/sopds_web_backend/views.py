@@ -67,6 +67,11 @@ def _extract_input_parameters(request) -> dict[str, str]:
     args["searchterms0"] = request.GET.get("searchterms0")
     args["page_num"] = request.GET.get("page")
     args["user"] = request.user.username
+    # Сохраняем строку запроса без параметра page для пейджинга
+    get_params = request.GET.copy()
+    if "page" in get_params:
+        del get_params["page"]
+    args["query_string"] = get_params.urlencode()
     return args
 
 
@@ -93,11 +98,12 @@ def _search_entities_view(request, entity_type: str):
     """Общий обработчик для поиска авторов и серий."""
     args = {}
     args.update(csrf(request))
+    args.update(_extract_input_parameters(request))
 
     if request.GET:
-        searchtype = request.GET.get("searchtype", "m")
-        searchterms = request.GET.get("searchterms", "")
-        page_num = to_int(request.GET.get("page"), 1)
+        searchtype = args["searchtype"]
+        searchterms = args["searchterms"]
+        page_num = to_int(args["page_num"], 1)
 
         try:
             res = book_services.search_entities(entity_type, searchtype, searchterms)
@@ -163,10 +169,11 @@ def SearchAuthorsView(request):
 @sopds_login(url="web:login")
 def CatalogsView(request):
     args = {}
+    args.update(_extract_input_parameters(request))
 
     if request.GET:
         cat_id = request.GET.get("cat", None)
-        page_num = int(request.GET.get("page", "1"))
+        page_num = to_int(args["page_num"], 1)
     else:
         cat_id = None
         page_num = 1
