@@ -3,12 +3,11 @@
 # This file is distributed under the same license as the PACKAGE package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
-#, fuzzy
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-10-31 10:50+0000\n"
+"POT-Creation-Date: 2026-11-01 16:08+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -20,261 +19,209 @@ msgstr ""
 "n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || "
 "(n%100>=11 && n%100<=14)? 2 : 3);\n"
 
-#: opds_catalog/feeds.py:212
+#: opds_catalog/feeds.py:171
 #, python-format
 msgid "All books by %(author)s"
 msgstr "Все книги автора %(author)s"
 
-#: opds_catalog/feeds.py:236
+#: opds_catalog/feeds.py:231
 msgid "Book doublicates"
 msgstr "Дубликаты книги"
 
-#: opds_catalog/feeds.py:263 opds_catalog/feeds.py:433
-#: opds_catalog/feeds.py:435 opds_catalog/tests/test_feeds.py:25
+#: opds_catalog/feeds.py:430 opds_catalog/feeds.py:562
+#: opds_catalog/feeds.py:564
 msgid "By catalogs"
 msgstr "По каталогам"
 
-#: opds_catalog/feeds.py:265 opds_catalog/tests/test_feeds.py:27
+#: opds_catalog/feeds.py:432
 #, python-format
 msgid "Catalogs: %(catalogs)s, books: %(books)s."
 msgstr "Каталогов: %(catalogs)s, книг: %(books)s."
 
-#: opds_catalog/feeds.py:273
+#: opds_catalog/feeds.py:440
 msgid "By authors"
 msgstr "По авторам"
 
-#: opds_catalog/feeds.py:279 opds_catalog/tests/test_feeds.py:32
+#: opds_catalog/feeds.py:446
 #, python-format
 msgid "Authors: %(authors)s."
 msgstr "Авторов: %(authors)s."
 
-#: opds_catalog/feeds.py:286
+#: opds_catalog/feeds.py:451
 msgid "By titles"
 msgstr "По наименованиям"
 
-#: opds_catalog/feeds.py:292
+#: opds_catalog/feeds.py:457
 #, python-format
 msgid "Books: %(books)s."
 msgstr "Книг: %(books)s."
 
-#: opds_catalog/feeds.py:299
+#: opds_catalog/feeds.py:462
 msgid "By genres"
 msgstr "По жанрам"
 
-#: opds_catalog/feeds.py:301 opds_catalog/tests/test_feeds.py:35
+#: opds_catalog/feeds.py:464
 #, python-format
 msgid "Genres: %(genres)s."
 msgstr "Жанров: %(genres)s."
 
-#: opds_catalog/feeds.py:308
+#: opds_catalog/feeds.py:474
 msgid "By series"
 msgstr "По сериям"
 
-#: opds_catalog/feeds.py:314
+#: opds_catalog/feeds.py:480
 #, python-format
 msgid "Series: %(series)s."
 msgstr "Серий: %(series)s."
 
-#: opds_catalog/feeds.py:324
+#: opds_catalog/feeds.py:490
 #, python-format
 msgid "%(username)s Book shelf"
 msgstr "Книжная полка (%(username)s)"
 
-#: opds_catalog/feeds.py:327
+#: opds_catalog/feeds.py:495
 #, python-format
 msgid "%(username)s books readed: %(bookshelf)s."
 msgstr "Книг прочитано (%(username)s): %(bookshelf)s."
 
-#: opds_catalog/feeds.py:566 opds_catalog/feeds.py:971
-#, python-format
-msgid "<b>Authors: </b>%(authors)s<br/>"
-msgstr "<b>Авторов: </b>%(authors)s<br/>"
-
-#: opds_catalog/feeds.py:568 opds_catalog/feeds.py:973
-#, python-format
-msgid "<b>Genres: </b>%(genres)s<br/>"
-msgstr "<b>Жанров: </b>%(genres)s<br/>"
-
-#: opds_catalog/feeds.py:570 opds_catalog/feeds.py:975
-#, python-format
-msgid "<b>Series: </b>%(series)s<br/>"
-msgstr "<b>Серий: </b>%(series)s<br/>"
-
-#: opds_catalog/feeds.py:572 opds_catalog/feeds.py:977
-#, fuzzy, python-format
-#| msgid "<b>No in Series: </b>%(ser_no)s<br/>"
-msgid "<b>No in Series: </b>%(ser_no)s<br/>"
-msgstr "<b>No в серии: </b>%(series)s<br/>"
-
-#: opds_catalog/feeds.py:574 opds_catalog/feeds.py:979
-#, python-format
-msgid ""
-"<b>File: </b>%(filename)s<br/><b>File size: </b>%(filesize)s<br/><b>Changes "
-"date: </b>%(docdate)s<br/>"
-msgstr ""
-"<b>Файл: </b>%(filename)s<br/><b>Размер файла: </b>%(filesize)s<br/><b>Дата "
-"изменения: </b>%(docdate)s<br/>"
-
-#: opds_catalog/feeds.py:619 opds_catalog/tests/test_feeds.py:69
+#: opds_catalog/feeds.py:651
 msgid "Search by titles"
 msgstr "Поиск по наименованиям"
 
-#: opds_catalog/feeds.py:621
+#: opds_catalog/feeds.py:653
 msgid "Search books by title"
 msgstr "Поиск книг по наименованию"
 
-#: opds_catalog/feeds.py:625
+#: opds_catalog/feeds.py:658
 msgid "Search by authors"
 msgstr "Поиск авторов"
 
-#: opds_catalog/feeds.py:627
+#: opds_catalog/feeds.py:660
 msgid "Search authors by name"
 msgstr "Поиск авторов по имени"
 
-#: opds_catalog/feeds.py:631 opds_catalog/feeds.py:633
+#: opds_catalog/feeds.py:665 opds_catalog/feeds.py:667
 msgid "Search series"
 msgstr "Поиск серий"
 
-#: opds_catalog/feeds.py:684
+#: opds_catalog/feeds.py:694
 msgid "Books found"
 msgstr "Найдены книги"
 
-#: opds_catalog/feeds.py:685
+#: opds_catalog/feeds.py:695
 msgid "doubles hide"
 msgstr "дубликаты скрыты"
 
-#: opds_catalog/feeds.py:685
+#: opds_catalog/feeds.py:695
 msgid "doubles show"
 msgstr "дубликаты показаны"
 
-#: opds_catalog/feeds.py:982
-#, python-format
-msgid "<b>Doubles count: </b>%(doubles)s<br/>"
-msgstr "<b>Число дубликатов: </b>%(doubles)s<br/>"
-
-#: opds_catalog/feeds.py:1003
+#: opds_catalog/feeds.py:810
 msgid "Series by authors select"
 msgstr "Выбор серий у автора"
 
-#: opds_catalog/feeds.py:1029
+#: opds_catalog/feeds.py:826
 msgid "Books by series"
 msgstr "Книги по сериям"
 
-#: opds_catalog/feeds.py:1031
+#: opds_catalog/feeds.py:828
 msgid "Books by author and series"
 msgstr "Книги по авторам и сериям"
 
-#: opds_catalog/feeds.py:1035
+#: opds_catalog/feeds.py:832
 msgid "Books outside series"
 msgstr "Книги вне серий"
 
-#: opds_catalog/feeds.py:1037
+#: opds_catalog/feeds.py:834
 msgid "Books by author outside series"
 msgstr "Книги автора вне серий"
 
-#: opds_catalog/feeds.py:1041
+#: opds_catalog/feeds.py:838
 msgid "Books by alphabet"
 msgstr "Книги по алфавиту"
 
-#: opds_catalog/feeds.py:1043
+#: opds_catalog/feeds.py:840
 msgid "Books by author alphabetical order"
 msgstr "Книги автора в алфавитном порядке"
 
-#: opds_catalog/feeds.py:1095
+#: opds_catalog/feeds.py:880
 msgid "Authors found"
 msgstr "Найдены авторы"
 
-#: opds_catalog/feeds.py:1182 opds_catalog/feeds.py:1300
+#: opds_catalog/feeds.py:969 opds_catalog/feeds.py:1065
 #, python-format
 msgid "Books count: %s"
 msgstr "Всего: %s книг"
 
-#: opds_catalog/feeds.py:1208
+#: opds_catalog/feeds.py:988
 msgid "Series found"
 msgstr "Найдены серии"
 
-#: opds_catalog/feeds.py:1335
+#: opds_catalog/feeds.py:1094
 msgid "Select language"
 msgstr "Выбор алфавита"
 
-#: opds_catalog/feeds.py:1348 opds_catalog/tests/test_feeds.py:136
-#: opds_catalog/tests/test_feeds.py:149 opds_catalog/tests/test_feeds.py:160
+#: opds_catalog/feeds.py:1100
 msgid "Cyrillic"
 msgstr "Кириллица (РУС)"
 
-#: opds_catalog/feeds.py:1349 opds_catalog/tests/test_feeds.py:137
+#: opds_catalog/feeds.py:1101
 msgid "Latin"
 msgstr "Латинница (LAT)"
 
-#: opds_catalog/feeds.py:1350 opds_catalog/tests/test_feeds.py:138
+#: opds_catalog/feeds.py:1102
 msgid "Digits"
 msgstr "Цифры (0..9)"
 
-#: opds_catalog/feeds.py:1351 opds_catalog/tests/test_feeds.py:139
+#: opds_catalog/feeds.py:1103
 msgid "Other symbols"
 msgstr "Другие символы"
 
-#: opds_catalog/feeds.py:1352 opds_catalog/tests/test_feeds.py:140
+#: opds_catalog/feeds.py:1104
 msgid "Show all"
 msgstr "Показать все"
 
-#: opds_catalog/feeds.py:1389
+#: opds_catalog/feeds.py:1130
 msgid "Select books by substring"
 msgstr "Поиск книг по подстроке"
 
-#: opds_catalog/feeds.py:1431 opds_catalog/feeds.py:1667
+#: opds_catalog/feeds.py:1152 opds_catalog/feeds.py:1369
 #, python-format
 msgid "Found: %s books"
 msgstr "Найдено %s книг"
 
-#: opds_catalog/feeds.py:1467
+#: opds_catalog/feeds.py:1185
 msgid "Select authors by substring"
 msgstr "Поиск авторов по подстроке"
 
-#: opds_catalog/feeds.py:1509
+#: opds_catalog/feeds.py:1208
 #, python-format
 msgid "Found: %s authors"
 msgstr "Найдено %s авторов"
 
-#: opds_catalog/feeds.py:1545
+#: opds_catalog/feeds.py:1256
 msgid "Select series by substring"
 msgstr "Поиск серий по подстроке"
 
-#: opds_catalog/feeds.py:1587
+#: opds_catalog/feeds.py:1278
 #, python-format
 msgid "Found: %s series"
 msgstr "Найдено %s серий"
 
-#: opds_catalog/feeds.py:1625
+#: opds_catalog/feeds.py:1329
 #, python-format
 msgid "Select genres (%s)"
 msgstr "Выбор жанра (%s)"
 
-#: opds_catalog/feeds.py:1625
+#: opds_catalog/feeds.py:1329
 msgid "section"
 msgstr "секция"
 
-#: opds_catalog/feeds.py:1625
+#: opds_catalog/feeds.py:1329
 msgid "subsection"
 msgstr "подсекция"
 
-#: opds_catalog/management/commands/sopds_telebot.py:53
-#, python-format
-msgid ""
-"Hello %s!\n"
-"Unfortunately you do not have access to information. Please contact the bot "
-"administrator."
-msgstr ""
-"Здравствуйте %s!\n"
-"К сожалению у Вас отсутствует доступ к информации. Обратитесь к "
-"администратору бота."
-
-#: opds_catalog/management/commands/sopds_telebot.py:54
-#, python-format
-msgid "Denied access for user: %s"
-msgstr "Отказ в доступе для пользователя: %s"
-
-#: opds_catalog/management/commands/sopds_telebot.py:109
+#: opds_catalog/management/commands/sopds_telebot.py:97
 #, python-format
 msgid ""
 "%(subtitle)s\n"
@@ -284,70 +231,180 @@ msgstr ""
 "Здравствуйте %(username)s! Для поиска книги, введите часть ее наименования "
 "или автора:"
 
-#: opds_catalog/management/commands/sopds_telebot.py:174
-#, python-format
-msgid "(doubles:%s) "
-msgstr "(дубликатов:%s) "
-
-#: opds_catalog/management/commands/sopds_telebot.py:194
-msgid "Too short for search, please try again."
-msgstr "Слишком короткая строка для поиска, попробуйте еще раз."
-
-#: opds_catalog/management/commands/sopds_telebot.py:196
-#, python-format
-msgid "I'm searching for the book: %s"
-msgstr "Выполняю поиск книги: %s"
-
-#: opds_catalog/management/commands/sopds_telebot.py:208
-msgid "No results were found for your query, please try again."
-msgstr "По Вашему запросу ничего не найдено, попробуйте еще раз."
-
-#: opds_catalog/management/commands/sopds_telebot.py:213
-#, python-format
-msgid ""
-"Found %s books.\n"
-"I create list, after a few seconds, select the file to download:"
+#: opds_catalog/management/commands/sopds_telebot.py:201
+msgid "No books found on this page."
 msgstr ""
-"Найдено %s книг(и). \n"
-"Формирую список, через несколько секунд выберите нужную для скачивания:"
 
-#: opds_catalog/management/commands/sopds_telebot.py:253
-#: opds_catalog/management/commands/sopds_telebot.py:291
-msgid ""
-"The book on the link you specified is not found, try to repeat the book "
-"search first."
-msgstr ""
-"Книга по указанной Вами ссылке не найдена, попробуйте повторить поиск книги "
-"сначала."
+#: opds_catalog/services/authors_services.py:144
+#| msgid "Authors found"
+msgid "Author not found"
+msgstr "Автор не найден"
 
-#: opds_catalog/management/commands/sopds_telebot.py:259
-msgid "Annotation:"
-msgstr "Аннотация:"
+#: opds_catalog/services/book_services.py:175
+#| msgid "Books found"
+msgid "Books"
+msgstr "Книги"
 
-#: opds_catalog/management/commands/sopds_telebot.py:323
-msgid "There was a technical error, please contact the Bot administrator."
-msgstr "Возникла техническая ошибка, обратитесь к администратору Бота."
+#: opds_catalog/services/book_services.py:180
+#| msgid "Search by titles"
+msgid "Search by title"
+msgstr "Поиск по наименованию"
 
-#: opds_catalog/sopdscan.py:303
+#: opds_catalog/services/book_services.py:186
+#| msgid "Search by authors"
+msgid "Search by author"
+msgstr "Поиск по автору"
+
+#: opds_catalog/services/book_services.py:192
+#| msgid "Search series"
+msgid "Search by series"
+msgstr "Поиск по серии"
+
+#: opds_catalog/services/book_services.py:199
+#: opds_catalog/services/book_services.py:201
+#| msgid "Search series"
+msgid "Search by genre"
+msgstr "Поиск по жанру"
+
+#: opds_catalog/services/book_services.py:204
+#| msgid "Books found"
+msgid "Bookshelf"
+msgstr "Книжная полка"
+
+#: opds_catalog/services/book_services.py:211
+#| msgid "Doubles count:"
+msgid "Doubles for book"
+msgstr "Дубликаты книги:"
+
+#: opds_catalog/services/book_services.py:213
+#| msgid "Doubles count:"
+msgid "Doubles"
+msgstr "Дубликаты:"
+
+#: opds_catalog/services/book_services.py:221
+#| msgid "Books by author and series"
+msgid "Search by author and series"
+msgstr "Поиск по авторам и сериям"
+
+#: opds_catalog/services/book_services.py:391
+msgid "Book name:"
+msgstr "Название:"
+
+#: opds_catalog/services/book_services.py:396
+#,  python-format
+#| msgid "<b>Authors: </b>%(authors)s<br/>"
+msgid "<b>Authors: </b>%s<br/>"
+msgstr "<b>Авторов: </b>%s<br/>"
+
+#: opds_catalog/services/book_services.py:403
+#,  python-format
+#| msgid "<b>Genres: </b>%(genres)s<br/>"
+msgid "<b>Genres: </b>%s<br/>"
+msgstr "<b>Жанров: </b>%s<br/>"
+
+#: opds_catalog/services/book_services.py:409
+#,  python-format
+#| msgid "<b>Series: </b>%(series)s<br/>"
+msgid "<b>Series: </b>%s<br/>"
+msgstr "<b>Серий: </b>%s<br/>"
+
+#: opds_catalog/services/book_services.py:496
+#| msgid "Authors:"
+msgid "Authors"
+msgstr "Авторы"
+
+#: opds_catalog/services/book_services.py:496
+#: opds_catalog/services/book_services.py:515
+#| msgid "Search series"
+msgid "Search"
+msgstr "Поиск"
+
+#: opds_catalog/services/book_services.py:515
+#| msgid "Series:"
+msgid "Series"
+msgstr "Серии"
+
+#: opds_catalog/services/raw_adapter.py:36
 msgid "Unknown author"
 msgstr "Неизвестный автор"
 
-#: opds_catalog/tests/test_feeds.py:98
+#: opds_catalog/services/series_services.py:57
+#| msgid "Series found"
+msgid "Series not found"
+msgstr "Серии не найдены"
+
+#, fuzzy, python-format
+#~| msgid "<b>No in Series: </b>%(ser_no)s<br/>"
+#~ msgid "<b>No in Series: </b>%(ser_no)s<br/>"
+#~ msgstr "<b>No в серии: </b>%(series)s<br/>"
+
 #, python-format
-msgid "All books by %(full_name)s"
-msgstr "Все книги автора %(full_name)s"
+#~ msgid ""
+#~ "<b>File: </b>%(filename)s<br/><b>File size: </b>%(filesize)s<br/"
+#~ "><b>Changes date: </b>%(docdate)s<br/>"
+#~ msgstr ""
+#~ "<b>Файл: </b>%(filename)s<br/><b>Размер файла: </b>%(filesize)s<br/"
+#~ "><b>Дата изменения: </b>%(docdate)s<br/>"
 
-#~ msgid "Book name:"
-#~ msgstr "Название:"
+#, python-format
+#~ msgid "<b>Doubles count: </b>%(doubles)s<br/>"
+#~ msgstr "<b>Число дубликатов: </b>%(doubles)s<br/>"
 
-#~ msgid "Authors:"
-#~ msgstr "Авторы:"
+#, python-format
+#~ msgid ""
+#~ "Hello %s!\n"
+#~ "Unfortunately you do not have access to information. Please contact the "
+#~ "bot administrator."
+#~ msgstr ""
+#~ "Здравствуйте %s!\n"
+#~ "К сожалению у Вас отсутствует доступ к информации. Обратитесь к "
+#~ "администратору бота."
+
+#, python-format
+#~ msgid "Denied access for user: %s"
+#~ msgstr "Отказ в доступе для пользователя: %s"
+
+#, python-format
+#~ msgid "(doubles:%s) "
+#~ msgstr "(дубликатов:%s) "
+
+#~ msgid "Too short for search, please try again."
+#~ msgstr "Слишком короткая строка для поиска, попробуйте еще раз."
+
+#, python-format
+#~ msgid "I'm searching for the book: %s"
+#~ msgstr "Выполняю поиск книги: %s"
+
+#~ msgid "No results were found for your query, please try again."
+#~ msgstr "По Вашему запросу ничего не найдено, попробуйте еще раз."
+
+#, python-format
+#~ msgid ""
+#~ "Found %s books.\n"
+#~ "I create list, after a few seconds, select the file to download:"
+#~ msgstr ""
+#~ "Найдено %s книг(и). \n"
+#~ "Формирую список, через несколько секунд выберите нужную для скачивания:"
+
+#~ msgid ""
+#~ "The book on the link you specified is not found, try to repeat the book "
+#~ "search first."
+#~ msgstr ""
+#~ "Книга по указанной Вами ссылке не найдена, попробуйте повторить поиск "
+#~ "книги сначала."
+
+#~ msgid "Annotation:"
+#~ msgstr "Аннотация:"
+
+#~ msgid "There was a technical error, please contact the Bot administrator."
+#~ msgstr "Возникла техническая ошибка, обратитесь к администратору Бота."
+
+#, python-format
+#~ msgid "All books by %(full_name)s"
+#~ msgstr "Все книги автора %(full_name)s"
 
 #~ msgid "Genres:"
 #~ msgstr "Жанры:"
-
-#~ msgid "Series:"
-#~ msgstr "Серии:"
 
 #~ msgid "File:"
 #~ msgstr "Файл:"
@@ -357,9 +414,6 @@ msgstr "Все книги автора %(full_name)s"
 
 #~ msgid "Changes date:"
 #~ msgstr "Дата правки:"
-
-#~ msgid "Doubles count:"
-#~ msgstr "Число дубликатов:"
 
 #~ msgid "All books by %(last_name)s %(first_name)s"
 #~ msgstr "Все книги автора %(last_name)s %(first_name)s"
