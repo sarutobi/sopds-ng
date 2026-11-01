@@ -15,6 +15,7 @@ class BookAdmin(admin.ModelAdmin):
     list_display = ("title", "lang", "format", "filesize")
     search_fields = ("title", "search_title")
     list_filter = ("format", "lang")
+    exclude = ("cat_id", "category")
 
     def get_urls(self):
         urls = super().get_urls()
