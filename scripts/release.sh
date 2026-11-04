@@ -17,7 +17,7 @@ REL_NAME="release_${VERSION#v}"
 STAGING_DIR="$BUILD_DIR/staging"
 mkdir -p "$STAGING_DIR"
 # Копируем содержимое src, исключая кэши
-rsync -aq --exclude="__pycache__" --exclude="*.pyc" --exclude=".pytest_cache" --exclude=".ruff_cache" --exclude="tmp" --exclude="inpx" --exclude=".benchmarks" --exclude=".mypy_cache" --exclude=".env" src/ "$STAGING_DIR/"
+rsync -aq --exclude="__pycache__" --exclude="*.pyc" --exclude=".pytest_cache" --exclude=".ruff_cache" --exclude="tmp" --exclude="inpx" --exclude=".benchmarks" --exclude=".mypy_cache" --exclude=".env" --exclude=".coveragerc" src/ "$STAGING_DIR/"
 # Очищаем содержимое static, оставляя саму директорию
 find "$STAGING_DIR/static" -mindepth 1 -delete 2>/dev/null || true
 cp version.txt $STAGING_DIR
