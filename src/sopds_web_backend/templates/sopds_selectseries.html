@@ -11,7 +11,7 @@
 	{% else %}
 	   <a href="{% url "web:searchseries" %}?searchtype=b&searchterms={{chars.sid|urlencode|iriencode}}">{{ chars.sid }}</a>
 	{% endif %}
-	<span style="font-size:80%">{% blocktrans with chars_cnt=chars.cnt %}Total: {{ chars_cnt }} series.{% endblocktrans %}</span>
+	&nbsp;<span style="font-size:80%">{% blocktrans with chars_cnt=chars.cnt %}Total: {{ chars_cnt }} series.{% endblocktrans %}</span>
 </div>
 {% endfor %}
 {% endautoescape %}
