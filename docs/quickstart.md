@@ -14,8 +14,8 @@
 ### Шаг 2: Загрузка конфигурации
 Скачайте файлы конфигурации в рабочую директорию:
 ```bash
-wget https://github.com/sarutobi/sopds-ng/releases/download/v1.0.0/docker-compose.yml
-wget https://github.com/sarutobi/sopds-ng/releases/download/v1.0.0/base.env
+wget https://github.com/sarutobi/sopds-ng/releases/download/v1.0.1/docker-compose.yml
+wget https://github.com/sarutobi/sopds-ng/releases/download/v1.0.1/base.env
 ```
 
 ### Шаг 3: Настройка переменных окружения
