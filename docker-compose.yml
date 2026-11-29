@@ -18,6 +18,7 @@ services:
       DJANGO_SETTINGS_MODULE: "sopds.settings.base"
       SOPDS_ROOT: "/app"
       DATA_ROOT: "/app/data"
+      SECRET_KEY_FILE: /app/data/secret_key.txt
       PYTHONDONTWRITEBYTECODE: "true"
     depends_on:
       - db
