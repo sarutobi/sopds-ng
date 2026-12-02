@@ -84,24 +84,19 @@ class Command(BaseCommand):
     def info(self):
         Counter.objects.update_known_counters()
         self.stdout.write(
-            "Books count    = %s"
-            % Counter.objects.get_counter(Counter.counter_allbooks)
+            "Books count    = %s" % Counter.objects.get_counter("allbooks")
         )
         self.stdout.write(
-            "Catalogs count = %s"
-            % Counter.objects.get_counter(Counter.counter_allcatalogs)
+            "Catalogs count = %s" % Counter.objects.get_counter("allcatalogs")
         )
         self.stdout.write(
-            "Authors count  = %s"
-            % Counter.objects.get_counter(Counter.counter_allauthors)
+            "Authors count  = %s" % Counter.objects.get_counter("allauthors")
         )
         self.stdout.write(
-            "Genres count   = %s"
-            % Counter.objects.get_counter(Counter.counter_allgenres)
+            "Genres count   = %s" % Counter.objects.get_counter("allgenres")
         )
         self.stdout.write(
-            "Series count   = %s"
-            % Counter.objects.get_counter(Counter.counter_allseries)
+            "Series count   = %s" % Counter.objects.get_counter("allseries")
         )
 
     def save_mygenres(self):
