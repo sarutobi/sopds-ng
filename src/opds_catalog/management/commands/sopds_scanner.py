@@ -93,7 +93,7 @@ class Command(BaseCommand):
             del connections._connections.default
 
         self.logger.debug("Creating scanner object")
-        scanner = opdsScanner(logging.getLogger("scanner"))
+        scanner = opdsScanner(self.logger)
         # Материализуем строки constance до начала долгой транзакции скана:
         # иначе первые вставки дефолтов попадут в нее и заблокируют
         # веб-запросы, читающие те же ключи
