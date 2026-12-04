@@ -403,47 +403,47 @@ CONSTANCE_CONFIG = OrderedDict(
         ("SOPDS_FB2TOMOBI", ("", _("Path to FB2-MOBI converter program"))),
         (
             "SOPDS_TEMP_DIR",
-            (os.path.join(BASE_DIR, "tmp"), _("Path to temporary files directory")),
+            (os.path.join(DATA_ROOT, "tmp"), _("Path to temporary files directory")),
         ),
         (
             "SOPDS_SERVER_LOG",
             (
-                os.path.join(BASE_DIR, "opds_catalog/log/sopds_server.log"),
+                os.path.join(DATA_ROOT, "log/sopds_server.log"),
                 _("Path to logfile for sopds_server process"),
             ),
         ),
         (
             "SOPDS_SCANNER_LOG",
             (
-                os.path.join(BASE_DIR, "opds_catalog/log/sopds_scanner.log"),
+                os.path.join(DATA_ROOT, "log/sopds_scanner.log"),
                 _("Path to logfile for sopds_scanner process"),
             ),
         ),
         (
             "SOPDS_TELEBOT_LOG",
             (
-                os.path.join(BASE_DIR, "opds_catalog/log/sopds_telebot.log"),
+                os.path.join(DATA_ROOT, "log/sopds_telebot.log"),
                 _("Path to logfile for sopds_telebot process"),
             ),
         ),
         (
             "SOPDS_SERVER_PID",
             (
-                os.path.join(BASE_DIR, "opds_catalog/tmp/sopds_server.pid"),
+                os.path.join(DATA_ROOT, "tmp/sopds_server.pid"),
                 _("Path to pidfile for sopds_server process"),
             ),
         ),
         (
             "SOPDS_SCANNER_PID",
             (
-                os.path.join(BASE_DIR, "opds_catalog/tmp/sopds_scanner.pid"),
+                os.path.join(DATA_ROOT, "tmp/sopds_scanner.pid"),
                 _("Path to pidfile for sopds_scanner process"),
             ),
         ),
         (
             "SOPDS_TELEBOT_PID",
             (
-                os.path.join(BASE_DIR, "opds_catalog/tmp/sopds_telebot.pid"),
+                os.path.join(DATA_ROOT, "tmp/sopds_telebot.pid"),
                 _("Path to pidfile for sopds_telebot process"),
             ),
         ),
