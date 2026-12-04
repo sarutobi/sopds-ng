@@ -27,12 +27,12 @@ cp base.env data/.env
 Отредактируйте `data/.env`, указав следующие параметры:
 ```env
 SOPDS_DB_NAME='sopds'
-SOPDS_DB_USER='sopds'
 SOPDS_DB_PASSWORD='ваш_пароль'     # Придумайте пароль
 SOPDS_DB_HOST='db'
 SOPDS_DB_PORT='5432'
 SOPDS_BOOK_PATH='/путь/к/книгам'   # Полный путь к вашей библиотеке на хосте
 ```
+**Важно:** имя пользователя для подключения к БД: `postgres`
 **Важно:** Файл `docker-compose.yml` редактировать не нужно.
 
 ### Шаг 4: Запуск
