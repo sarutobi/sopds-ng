@@ -29,6 +29,7 @@ class opdsScanner:
 
     def init_stats(self) -> None:
         """Сброс статистических параметров"""
+        self.logger.info("Сброс статистики")
         self.t1 = datetime.timedelta(seconds=time.time())
         self.t2 = self.t1
         self.t3 = self.t1

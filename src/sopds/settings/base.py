@@ -307,7 +307,7 @@ CONSTANCE_CONFIG = OrderedDict(
         ("SOPDS_LANGUAGE", ("en-US", _("Select language"), "language_select")),
         (
             "SOPDS_ROOT_LIB",
-            ("books/", _("Absolute path to books collection directory")),
+            ("/books/", _("Absolute path to books collection directory")),
         ),
         (
             "SOPDS_BOOK_EXTENSIONS",
