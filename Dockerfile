@@ -45,15 +45,16 @@ COPY version.txt ./
 RUN uv sync --frozen --no-editable
 
 # Компиляция .po -> .mo для всех каталогов локализации (ru и любые другие).
-# msgfmt скомпилирует каждый .po в соседний .mo. В финальный образ gettext не попадает
-# (установлен только в builder). Ошибка компиляции — только для повреждённого .po
-# (синтаксис, отсутствие заголовка); предупреждения msgfmt (дубли, синтаксис Python)
-# не прерывают сборку — так же, как и в Django compilemessages.
+# msgfmt вызывается с явным -o: выходной .mo создаётся рядом с входным .po,
+# в текущем каталоге (WORKDIR /app) ничего не создаётся. В финальный образ gettext
+# не попадает (установлен только в builder). Ошибка компиляции — только для
+# повреждённого .po (синтаксис, отсутствие заголовка); предупреждения msgfmt
+# (дубли, синтаксис Python) не прерывают сборку — так же, как и в Django compilemessages.
 # Файлы из site-packages (.venv) не трогаем — в них уже есть скомпилированные .mo.
 # if ! ... — если msgfmt вернёт ненулевой код, RUN завершится с ошибкой и сборка прервётся.
 RUN for po in $(find /app/app -name "*.po" -not -path "*/.venv/*" | sort); do \
         echo "Compiling $po"; \
-        if ! msgfmt "$po"; then \
+        if ! msgfmt --check-format -o "${po%.po}.mo" "$po"; then \
             echo "ERROR: msgfmt failed for $po" >&2; \
             exit 1; \
         fi; \
