@@ -17,6 +17,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # Install uv
 COPY --from=ghcr.io/astral-sh/uv:0.9.5 /uv /usr/local/bin/uv
 
+# gettext — компилятор .po -> .mo (только в builder, в финальный образ не попадает)
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gettext \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 # Copy dependency files
@@ -38,6 +43,21 @@ COPY version.txt ./
 
 # Install the project itself
 RUN uv sync --frozen --no-editable
+
+# Компиляция .po -> .mo для всех каталогов локализации (ru и любые другие).
+# msgfmt скомпилирует каждый .po в соседний .mo. В финальный образ gettext не попадает
+# (установлен только в builder). Ошибка компиляции — только для повреждённого .po
+# (синтаксис, отсутствие заголовка); предупреждения msgfmt (дубли, синтаксис Python)
+# не прерывают сборку — так же, как и в Django compilemessages.
+# Файлы из site-packages (.venv) не трогаем — в них уже есть скомпилированные .mo.
+# if ! ... — если msgfmt вернёт ненулевой код, RUN завершится с ошибкой и сборка прервётся.
+RUN for po in $(find /app/app -name "*.po" -not -path "*/.venv/*" | sort); do \
+        echo "Compiling $po"; \
+        if ! msgfmt "$po"; then \
+            echo "ERROR: msgfmt failed for $po" >&2; \
+            exit 1; \
+        fi; \
+    done
 
 # ============================================================
 # Stage 2: final image (production)
