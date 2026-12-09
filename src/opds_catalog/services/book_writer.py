@@ -73,28 +73,38 @@ class BookWriter:
         self._cats: dict[str, Catalog] = {}
 
     def _normalize_string(self, value: str, type: str) -> str:
-        """Единый канон нормализации строк для ключей кэша и БД (SEC-06)."""
+        """Единый канон нормализации строк для ключей кэша и БД (SEC-06).
+
+        Для ``author`` и ``series`` возвращает ключ в UPPER:
+        - author: ``"ФАМИЛИЯ ИМЯ"`` (фамилия первой, пробел, без запятой);
+        - series: UPPER, спецсимволы → пробел, без повторов пробелов.
+        Регистр/перестановка применяется единой этой функцией.
+        """
         if not value:
             return ""
 
         normalized = value.strip()
 
         if type == "author":
-            # Решение D-2: Перенос фамилии в начало (если нет запятой)
-            if "," not in normalized:
-                parts = normalized.rsplit(None, 1)
-                if len(parts) > 1:
-                    normalized = f"{parts[1]}, {parts[0]}"
+            # Решение D-2: фамилия в начало. Вход "Имя Фам" (без запятой) или
+            # "Фам, Имя" (с запятой) — в обоих случаях результат "Фам Имя".
+            if "," in normalized:
+                parts = [p.strip() for p in normalized.split(",", 1)]
+                normalized = " ".join(p for p in parts if p)
+            else:
+                words = normalized.split()
+                if len(words) > 1:
+                    normalized = f"{words[-1]} {' '.join(words[:-1])}"
+            normalized = normalized.upper()
         elif type == "genre":
             # Жанры: нижний регистр + strip
             normalized = normalized.lower()
         elif type == "series":
-            # Серии: нижний регистр + замена спецсимволов на пробелы + схлопывание пробелов
-            normalized = normalized.lower()
-            # Заменяем всё, что не буквы/цифры, на пробел
-            normalized = re.sub(r"[^a-zа-яё0-9]+", " ", normalized)
-            # Схлопываем последовательности пробелов в один
-            normalized = re.sub(r"\s+", " ", normalized).strip()
+            # Серии: замена спецсимволов на пробел + схлопывание + UPPER.
+            # Класс букв включает оба регистра (A-Za-zА-Яа-яЁё): при .upper()
+            # ключ становится заглавным, и regex не должен вырезать эти буквы.
+            normalized = re.sub(r"[^A-Za-zА-Яа-яЁё0-9]+", " ", normalized)
+            normalized = re.sub(r"\s+", " ", normalized).strip().upper()
 
         return normalized
 
@@ -133,9 +143,12 @@ class BookWriter:
         if key in self._authors:
             return self._authors[key]
 
-        try:
-            author = Author.objects.get(full_name=key)
-        except Author.DoesNotExist:
+        # Поиск по нормализованному ключу (UPPER) в search_full_name
+        # filter().first() вместо get(): в search_full_name нет unique,
+        # при дублях get() упадёт на MultipleObjectsReturned.
+        # order_by('id') — детерминированный выбор при дублях (SEC-аудит)
+        author = Author.objects.filter(search_full_name=key).order_by("id").first()
+        if author is None:
             author = Author.objects.create(
                 full_name=full_name[:SIZE_AUTHOR_NAME],
                 search_full_name=key,

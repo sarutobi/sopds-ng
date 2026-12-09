@@ -58,8 +58,8 @@ class TestBookScaner(object):
 
         assert book.authors.count() == 1
         assert (
-            book.authors.get(full_name="Peters Ellis").search_full_name
-            == "Ellis, Peters"
+            book.authors.get(full_name="Ellis Peters").search_full_name
+            == "PETERS ELLIS"
         )
 
         assert book.genres.count() == 1
@@ -101,8 +101,8 @@ class TestBookScaner(object):
 
         assert book.authors.count() == 1
         assert (
-            book.authors.get(full_name="Peters Ellis").search_full_name
-            == "Ellis, Peters"
+            book.authors.get(full_name="Ellis Peters").search_full_name
+            == "PETERS ELLIS"
         )
 
         assert book.genres.count() == 1
@@ -144,8 +144,8 @@ class TestBookScaner(object):
 
         assert book.authors.count() == 1
         assert (
-            book.authors.get(full_name="Мирер Александр").search_full_name
-            == "Александр, Мирер"
+            book.authors.get(full_name="Александр Мирер").search_full_name
+            == "МИРЕР АЛЕКСАНДР"
         )
 
         assert book.genres.count() == 1
@@ -184,9 +184,7 @@ class TestBookScaner(object):
         assert book.filesize == 542811
 
         assert book.authors.count() == 1
-        assert (
-            book.authors.get(full_name="Cook Robin").search_full_name == "Robin, Cook"
-        )
+        assert book.authors.get(full_name="Robin Cook").search_full_name == "COOK ROBIN"
 
     def test_processzip(self):
         """Тестирование процедуры processzip (извлекает метаданные из книг, помещенных в архив и помещает их БД)"""
@@ -213,8 +211,8 @@ class TestBookScaner(object):
         assert book.avail == 2
         assert book.authors.count() == 1
         assert (
-            book.authors.get(full_name="Логинов Святослав").search_full_name
-            == "Святослав, Логинов"
+            book.authors.get(full_name="Святослав Логинов").search_full_name
+            == "ЛОГИНОВ СВЯТОСЛАВ"
         )
 
         assert book.genres.count() == 1
@@ -227,9 +225,7 @@ class TestBookScaner(object):
         assert book.path == self.test_zip
         assert book.cat_type == 1
         assert book.title == "Китайски сладкиш с късметче"
-        assert (
-            book.authors.get(full_name="Фрич Чарлз").search_full_name == "Чарлз, Фрич"
-        )
+        assert book.authors.get(full_name="Чарлз Фрич").search_full_name == "ФРИЧ ЧАРЛЗ"
 
         book = Book.objects.get(filename="539273.fb2")
         assert book.filesize == 21722
@@ -237,8 +233,8 @@ class TestBookScaner(object):
         assert book.cat_type == 1
         assert book.title == "Драконьи Услуги"
         assert (
-            book.authors.get(full_name="Куприянов Денис").search_full_name
-            == "Денис, Куприянов"
+            book.authors.get(full_name="Денис Куприянов").search_full_name
+            == "КУПРИЯНОВ ДЕНИС"
         )
 
     def test_scanall(self):

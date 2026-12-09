@@ -29,20 +29,14 @@ def to_book_metadata_raw(book_data: Any, filename: str) -> BookMetadata:
     # Date
     docdate = book_data.docdate or ""
 
-    # Authors normalization (Legacy logic: move last word to front if no comma)
+    # Авторы: оставляем чистое сырое имя; перестановку фамилии и регистр
+    # применяет единая BookWriter._normalize_string (не здесь — дедупликация только).
     normalized_authors = []
     seen_authors = set()
     for a in book_data.authors:
         author_name = a.get("name", _("Unknown author")).strip(strip_symbols)
         if not author_name:
             continue
-
-        # Legacy raw_scan logic: if no comma, treat last word as last_name
-        if author_name.find(",") < 0:
-            parts = author_name.split()
-            author_name = (
-                f"{parts[-1]} {' '.join(parts[:-1])}" if parts else author_name
-            )
 
         if author_name not in seen_authors:
             normalized_authors.append(AuthorMetadata(full_name=author_name))

@@ -1,72 +1,64 @@
 {
   "authors": [
     {
-      "full_name": "1 Автор",
-      "lang_code": "3",
-      "search_full_name": "Автор, 1"
-    },
-    {
-      "full_name": "2 Автор",
-      "lang_code": "3",
-      "search_full_name": "Автор, 2"
-    },
-    {
       "full_name": "АААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААА",
       "lang_code": "1",
       "search_full_name": "АААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААА"
     },
     {
-      "full_name": "Автор_!@ ",
+      "full_name": "Автор 1",
       "lang_code": "1",
-      "search_full_name": "Автор_!@"
+      "search_full_name": "1 АВТОР"
     },
     {
-      "full_name": "Бисмарк фон",
+      "full_name": "Автор 2",
       "lang_code": "1",
-      "search_full_name": "фон, Бисмарк"
+      "search_full_name": "2 АВТОР"
+    },
+    {
+      "full_name": "Автор_!@",
+      "lang_code": "1",
+      "search_full_name": "АВТОР_!@"
     },
     {
       "full_name": "Иванов, Иван",
       "lang_code": "1",
-      "search_full_name": "Иванов, Иван"
+      "search_full_name": "ИВАНОВ ИВАН"
     },
     {
-      "full_name": "Пушкин ",
+      "full_name": "Пушкин",
       "lang_code": "1",
-      "search_full_name": "Пушкин"
+      "search_full_name": "ПУШКИН"
+    },
+    {
+      "full_name": "фон Бисмарк",
+      "lang_code": "1",
+      "search_full_name": "БИСМАРК ФОН"
     }
   ],
   "bauthors": [
-    {
-      "author": "1 Автор",
-      "book": "archive.zip"
-    },
-    {
-      "author": "1 Автор",
-      "book": "."
-    },
-    {
-      "author": "2 Автор",
-      "book": "archive.zip"
-    },
-    {
-      "author": "2 Автор",
-      "book": "."
-    },
     {
       "author": "АААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААА",
       "book": "."
     },
     {
-      "author": "Автор_!@ ",
-      "book": "."
-    },
-    {
-      "author": "Бисмарк фон",
+      "author": "Автор 1",
       "book": "archive.zip"
     },
     {
-      "author": "Бисмарк фон",
+      "author": "Автор 1",
+      "book": "."
+    },
+    {
+      "author": "Автор 2",
+      "book": "archive.zip"
+    },
+    {
+      "author": "Автор 2",
+      "book": "."
+    },
+    {
+      "author": "Автор_!@",
       "book": "."
     },
     {
@@ -78,12 +70,20 @@
       "book": "."
     },
     {
-      "author": "Пушкин ",
+      "author": "Пушкин",
       "book": "archive.zip"
     },
     {
-      "author": "Пушкин ",
+      "author": "Пушкин",
       "book": "."
+    },
+    {
+      "author": "фон Бисмарк",
+      "book": "."
+    },
+    {
+      "author": "фон Бисмарк",
+      "book": "archive.zip"
     }
   ],
   "bgenres": [],
