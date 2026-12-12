@@ -8,7 +8,7 @@ from opds_catalog.services import book_services
 pytestmark = pytest.mark.django_db
 
 
-def _create_book(catalog, title, docdate=""):
+def _create_book(catalog, title, docdate="", lang="ru"):
     return Book.objects.create(
         filename=f"{title}.fb2",
         path=".",
@@ -16,6 +16,7 @@ def _create_book(catalog, title, docdate=""):
         title=title,
         search_title=title.upper(),
         docdate=docdate,
+        lang=lang,
         catalog=catalog,
     )
 
@@ -71,3 +72,32 @@ class TestPaginatedOrdering:
 
         titles = [item["title"] for item in items]
         assert titles == ["A", "B", "C"]
+
+    def test_default_ordering_groups_by_lang_then_title(self, catalog):
+        """Сортировка по умолчанию: сначала язык, затем название."""
+        # en книги
+        _create_book(catalog, "Zebra", "2020", lang="en")
+        _create_book(catalog, "Apple", "2021", lang="en")
+        # ru книги
+        _create_book(catalog, "Букварь", "2020", lang="ru")
+        _create_book(catalog, "Азбука", "2021", lang="ru")
+
+        queryset = book_services.search_book("m", "", None, None)
+        items, _ = book_services.paginated_book_content(queryset, 1)
+
+        titles = [item["title"] for item in items]
+        # en < ru (алфавитно), внутри группы по названию
+        assert titles == ["Apple", "Zebra", "Азбука", "Букварь"]
+
+    def test_default_ordering_tiebreaker_docdate_then_id(self, catalog):
+        """При одинаковых (lang, search_title) — сортировка по -docdate, затем id."""
+        # Одинаковые lang и search_title, разные docdate
+        b1 = _create_book(catalog, "Same", "2020", lang="en")
+        b2 = _create_book(catalog, "Same", "2022", lang="en")
+        b3 = _create_book(catalog, "Same", "2021", lang="en")
+
+        queryset = book_services.search_book("m", "", None, None)
+        # Проверяем порядок по docdate через queryset напрямую
+        ordered_ids = list(queryset.values_list("id", flat=True))
+        # -docdate: 2022 (b2), 2021 (b3), 2020 (b1)
+        assert ordered_ids == [b2.id, b3.id, b1.id]
