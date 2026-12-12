@@ -29,11 +29,14 @@ def sopds_processor(request):
         if user.is_authenticated:
             result = []
             # Оптимизация N+1: используем select_related и prefetch_related
+            # В футере выводится только последняя добавленная/прочитанная книга
+            # (максимальный readtime). Полная полка — на странице полки
+            # (web:searchbooks?searchtype=u).
             shelf_items = (
                 bookshelf.objects.filter(user=user)
                 .select_related("book")
                 .prefetch_related("book__authors")
-                .order_by("-readtime")[:8]
+                .order_by("-readtime")[:1]
             )
             for row in shelf_items:
                 book = row.book

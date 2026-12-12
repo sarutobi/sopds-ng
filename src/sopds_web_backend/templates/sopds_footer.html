@@ -11,17 +11,13 @@
         <h5>{% trans "BOOKSHELF" %}</h5>
         {% endif %}
         {% if sopds_auth %}
-        <div class="row small-up-4">
         {% for b in bookshelf %}
-           <div class="column">
-               <span data-tooltip aria-haspopup="true" class="has-tip" data-disable-hover="false" tabindex="1" title="{{b.title}}">
-                   <a href="{% url "web:searchbooks" %}?searchtype=i&searchterms={{b.book_id}}">
-                       <img class="thumbnail" src="{% url 'opds_catalog:thumb' b.book_id %}" type="image/jpeg" alt="{{b.title}}">
-                  </a>
-               </span>
-           </div>
+        <span data-tooltip aria-haspopup="true" class="has-tip" data-disable-hover="false" tabindex="1" title="{{b.title}}">
+            <a href="{% url "web:searchbooks" %}?searchtype=i&searchterms={{b.book_id}}">
+                <img src="{% url 'opds_catalog:thumb' b.book_id %}" type="image/jpeg" alt="{{b.title}}" style="padding:0.3rem;">
+            </a>
+        </span>
         {% endfor %}
-        </div>
         {% else %}
         {% blocktrans %}Bookshelf is available only SimpleOPDS Catalog mode with activated user authorization.{% endblocktrans %}
         {% endif %}
