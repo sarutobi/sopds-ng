@@ -43,19 +43,19 @@
     },
     {
       "author": "Автор 1",
-      "book": "archive.zip"
+      "book": "."
     },
     {
       "author": "Автор 1",
-      "book": "."
-    },
-    {
-      "author": "Автор 2",
       "book": "archive.zip"
     },
     {
       "author": "Автор 2",
       "book": "."
+    },
+    {
+      "author": "Автор 2",
+      "book": "archive.zip"
     },
     {
       "author": "Автор_!@",
@@ -63,19 +63,19 @@
     },
     {
       "author": "Иванов, Иван",
-      "book": "archive.zip"
+      "book": "."
     },
     {
       "author": "Иванов, Иван",
-      "book": "."
-    },
-    {
-      "author": "Пушкин",
       "book": "archive.zip"
     },
     {
       "author": "Пушкин",
       "book": "."
+    },
+    {
+      "author": "Пушкин",
+      "book": "archive.zip"
     },
     {
       "author": "фон Бисмарк",

@@ -33,11 +33,19 @@ def get_model_snapshot(
     elif hasattr(model_class, "ser"):  # Series
         qs = qs.order_by("ser", "id")
     elif model_class.__name__ == "bauthor":
-        qs = qs.order_by("author__full_name", "book__title", "book__filename", "id")
+        # book__path участвует в ключе: (path, filename) — уникальный ключ книги,
+        # он разрешает ничьи между копиями одной книги из разных каталогов
+        qs = qs.order_by(
+            "author__full_name", "book__path", "book__title", "book__filename", "id"
+        )
     elif model_class.__name__ == "bgenre":
-        qs = qs.order_by("genre__genre", "book__title", "book__filename", "id")
+        qs = qs.order_by(
+            "genre__genre", "book__path", "book__title", "book__filename", "id"
+        )
     elif model_class.__name__ == "bseries":
-        qs = qs.order_by("ser__ser", "book__title", "book__filename", "id")
+        qs = qs.order_by(
+            "ser__ser", "book__path", "book__title", "book__filename", "id"
+        )
     else:
         qs = qs.order_by("id")
 
