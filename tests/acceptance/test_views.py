@@ -349,3 +349,47 @@ class TestSopdsProcessor:
             request.user = AnonymousUser()
             result = sopds_processor(request)
             assert "lang_menu" in result
+
+    def test_bookshelf_contains_only_latest_book(
+        self, rf, django_user, counter_with_books, catalog
+    ) -> None:
+        """Футер показывает только последнюю книгу с максимальным readtime."""
+        from sopds_web_backend.processors import sopds_processor
+
+        b1 = Book.objects.create(
+            filename="b1.fb2",
+            path=".",
+            format="fb2",
+            title="Старая",
+            search_title="СТАРЫЙ",
+            catalog=catalog,
+        )
+        b2 = Book.objects.create(
+            filename="b2.fb2",
+            path=".",
+            format="fb2",
+            title="Новая",
+            search_title="НОВЫЙ",
+            catalog=catalog,
+        )
+
+        # Создаём записи на полке с разными readtime
+        shelf1 = bookshelf.objects.create(user=django_user, book=b1)
+        shelf2 = bookshelf.objects.create(user=django_user, book=b2)
+
+        # Устанавливаем readtime в разное время
+        shelf1.readtime = timezone.make_aware(datetime(2024, 1, 1))
+        shelf1.save()
+        shelf2.readtime = timezone.make_aware(datetime(2024, 12, 31))
+        shelf2.save()
+
+        # Аутентифицированный пользователь
+        request = rf.get("/")
+        request.user = django_user
+
+        result = sopds_processor(request)
+
+        # Проверяем, что в контексте ровно 1 элемент
+        assert len(result["bookshelf"]) == 1
+        # Проверяем, что это книга с максимальным readtime
+        assert result["bookshelf"][0]["book_id"] == b2.id

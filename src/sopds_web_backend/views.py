@@ -342,7 +342,9 @@ def SearchSuggestView(request):
 
     if search_type == "title":
         logger.info(f"Suggest books by title '{q}'")
-        items = Book.objects.filter(search_title__contains=q.upper())[:10]
+        items = Book.objects.filter(search_title__contains=q.upper()).order_by(
+            "lang", "search_title", "id"
+        )[:10]
     elif search_type == "author":
         items = Author.objects.filter(search_full_name__contains=q.upper())[:10]
     elif search_type == "series":

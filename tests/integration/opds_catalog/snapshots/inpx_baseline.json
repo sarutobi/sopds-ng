@@ -3,12 +3,12 @@
     {
       "full_name": "Author",
       "lang_code": "2",
-      "search_full_name": "Author"
+      "search_full_name": "AUTHOR"
     },
     {
       "full_name": "Иванов, Иван",
       "lang_code": "1",
-      "search_full_name": "Иванов, Иван"
+      "search_full_name": "ИВАНОВ ИВАН"
     }
   ],
   "bauthors": [

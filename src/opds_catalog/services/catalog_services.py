@@ -104,7 +104,9 @@ def paginated_catalog_content(
 
     catalogs_list = get_catalogs_query(cat).order_by("cat_name")
     books_list = (
-        get_books_query(cat).order_by("search_title").prefetch_related(*prefetch)
+        get_books_query(cat)
+        .order_by(*book_services.DEFAULT_ORDER_BY)
+        .prefetch_related(*prefetch)
     )
 
     # Собираем единый список: сначала подкаталоги, потом книги

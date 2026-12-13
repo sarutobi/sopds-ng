@@ -41,7 +41,8 @@ class EntitySearchResult(NamedTuple):
 
 SearchFunction = Callable[[bool, str, str | None, User | None], QuerySet[Book]]
 
-DEFAULT_ORDER_BY = ["search_title", "-docdate"]
+# Сортировка по умолчанию: язык, название, дата, id (стабильный порядок)
+DEFAULT_ORDER_BY = ["lang", "search_title", "-docdate", "id"]
 
 
 # Стратегии поиска
