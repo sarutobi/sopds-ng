@@ -193,4 +193,10 @@ def scanner_boundary_cases():
             "inpx": InpRecord(author=["А" * 130]),
             "fb2": {"authors": [Author(last_name="А" * 130)]},
         },
+        {
+            "id": "R-16",
+            "desc": "FB2-автор с initials (было: отброшен, стало: появился)",
+            "inpx": InpRecord(author=["И.О."]),
+            "fb2": {"authors": [Author(initials="И.О.")]},
+        },
     ]

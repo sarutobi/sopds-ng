@@ -81,7 +81,7 @@
     },
     {
       "cat_name": "books.inp",
-      "cat_size": "1244",
+      "cat_size": "1301",
       "cat_type": "2",
       "parent": "collection.inpx",
       "path": "collection.inpx/books.inp"
@@ -95,7 +95,7 @@
     },
     {
       "cat_name": "collection.inpx",
-      "cat_size": "365",
+      "cat_size": "373",
       "cat_type": "2",
       "parent": ".",
       "path": "collection.inpx"
@@ -113,6 +113,6 @@
     "bad_books": 0,
     "books_added": 2,
     "books_in_archives": 2,
-    "books_skipped": 12
+    "books_skipped": 13
   }
 }

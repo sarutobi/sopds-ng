@@ -21,6 +21,11 @@
       "search_full_name": "АВТОР_!@"
     },
     {
+      "full_name": "И.О",
+      "lang_code": "1",
+      "search_full_name": "И.О"
+    },
+    {
       "full_name": "Иванов, Иван",
       "lang_code": "1",
       "search_full_name": "ИВАНОВ ИВАН"
@@ -59,6 +64,10 @@
     },
     {
       "author": "Автор_!@",
+      "book": "."
+    },
+    {
+      "author": "И.О",
       "book": "."
     },
     {
@@ -192,6 +201,21 @@
       "path": ".",
       "search_title": "BOOK_R-15.FB2",
       "title": "book_R-15.fb2"
+    },
+    {
+      "annotation": "",
+      "avail": "2",
+      "cat_type": "0",
+      "catalog": ".",
+      "docdate": "",
+      "filename": "book_R-16.fb2",
+      "filesize": "227",
+      "format": "fb2",
+      "lang": "",
+      "lang_code": "2",
+      "path": ".",
+      "search_title": "BOOK_R-16.FB2",
+      "title": "book_R-16.fb2"
     },
     {
       "annotation": "",
@@ -395,7 +419,7 @@
   "series": [],
   "stats": {
     "bad_books": 1,
-    "books_added": 19,
+    "books_added": 20,
     "books_in_archives": 5,
     "books_skipped": 0
   }
