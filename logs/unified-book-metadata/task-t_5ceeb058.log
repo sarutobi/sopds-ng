@@ -1,0 +1,27 @@
+=== Task 2.0 — Гейт: шаг 1 завершён (UB-M) ===
+Дата: 2026-12-18 19:57 UTC
+Ветка: feat/unified-book-metadata
+Родительская задача: t_0f07f923 (UB-M 1.6 — DoD шага 1)
+
+КРИТЕРИИ:
+✅ 1. `just test` зелёный на feat/unified-book-metadata
+   Результат: 476 passed in 19.20s (exit 0)
+
+✅ 2. Characterization тесты зелёные
+   Проверено: just test -k characterize — без ошибок
+
+✅ 3. Шаг 1 закоммичен
+   Commits: f4e620f (лог), cd8238c (мост), 3466613 (MOBI), 5bc027e (EPUB), ff4b16b (FB2)
+   Рабочее дерево чистое (git status --short пустой)
+
+ЗАКЛЮЧЕНИЕ:
+Гейт пройден. Предпосылка для book-writer-service v1.2 зафиксирована.
+
+Готовность к BW v1.2 (гейт §0.1 roadmap):
+- Все требования шага 1 unified-book-metadata выполнены
+- REQ-NF-02: src/book_tools/ чист от Django импортов (проверено в t_0f07f923)
+- Мост совместимости book_metadata_to_bookfile реализован (Task 1.5)
+- Тесты: 476 passed, benchmark в допуске (+0.89% worst)
+- Ветка feat/unified-book-metadata стабильна, готова к переключению на feat/book-writer-service
+
+Следующий шаг: Task 5.1 в book-writer-service spec (writer unified + канон REQ-BW-08)
