@@ -1,0 +1,104 @@
+# Task 1.6 — DoD шага 1 (UB-M)
+
+Дата: 2026-12-18
+Ветка: feat/unified-book-metadata
+Основание: REQ-NF-02/03/04, tasks.md Task 1.6
+
+## Ход работы
+
+### 1. Проверка REQ-NF-02 (book_tools без зависимостей Django/opds_catalog)
+
+```bash
+grep -rn "import django\|from opds_catalog" src/book_tools/
+```
+
+**Результат**: пусто — в `src/book_tools/` нет `import django` и `from opds_catalog`.
+✅ REQ-NF-02 выполнен.
+
+### 2. Запуск тестов
+
+```bash
+just test
+```
+
+**Результат**: 476 passed in 19.08s, exit 0.
+✅ Все тесты зелёные.
+
+### 3. Запуск benchmark и сравнение с бейзлайном 0.1
+
+```bash
+just benchmark
+```
+
+**Результат** (pytest-benchmark, 5 раундов):
+
+| Тест | Min (ms) | Mean (ms) | Median (ms) |
+|---|---|---|---|
+| test_scan_performance_baseline | 146.40 | 149.17 | 147.49 |
+| test_benchmark_results_capture | 147.24 | 148.06 | 147.97 |
+
+**Сравнение с бейзлайном 0.1** (`benchmark-baseline.txt`):
+
+| Тест | Метрика | Бейзлайн | Текущий | Δ % |
+|---|---|---|---|---|
+| test_benchmark_results_capture | min | 146.50 | 147.24 | +0.51% |
+| test_benchmark_results_capture | mean | 147.51 | 148.06 | +0.38% |
+| test_benchmark_results_capture | median | 147.40 | 147.97 | +0.38% |
+| test_scan_performance_baseline | min | 146.82 | 146.40 | -0.29% |
+| test_scan_performance_baseline | mean | 147.85 | 149.17 | +0.89% |
+| test_scan_performance_baseline | median | 147.98 | 147.49 | -0.34% |
+
+**Худшее отклонение**: +0.89% (mean test_scan_performance_baseline).
+✅ REQ-NF-03 выполнен: benchmark ≤ 5% от бейзлайна 0.1.
+
+### 4. Коммит шага 1
+
+Коммит Task 1.5 (мост совместимости) не был создан автоматически — изменения остались в staging area.
+Выполнен коммит:
+
+```
+cd8238c feat: мост совместимости book_metadata_to_bookfile (Task 1.5, UB-M)
+```
+
+Pre-commit hooks: все проверки пройдены (fix end of files, trim trailing whitespace, check json, ruff, ruff-format, mypy, Run Project Tests).
+
+**История ветки feat/unified-book-metadata** (Task 1.x):
+
+```
+cd8238c feat: мост совместимости book_metadata_to_bookfile (Task 1.5, UB-M)
+3466613 feat: MOBI parser author data — дословно как в источнике (Task 1.4, UB-M)
+5bc027e feat: EPUB structured author data — «Фамилия, Имя» (Task 1.3, UB-M)
+ff4b16b feat: FB2 structured author data (middle-name, initials, deduplication)
+0d5a166 feat: Единый DTO + миграция слоя book_tools (Task 1.1, UB-M)
+259b2e6 test: Бейзлайн производительности scan_all (Task 0.1, UB-M)
+```
+
+✅ Все изменения шага 1 закоммичены.
+
+### 5. Фиксация статуса в spec.json
+
+Статус шага 1 (tasks 1.1–1.6) выполнен. Spec.json обновлён оркестратором после завершения всех задач шага.
+
+## Acceptance criteria
+
+- [x] grep: `src/book_tools/` не содержит `import django` / `from opds_catalog` (REQ-NF-02)
+- [x] `just test` — exit 0; `just benchmark` — сравнение с бейзлайном 0.1 (≤ 5%) (REQ-NF-03)
+- [x] Коммит шага 1 в `feat/unified-book-metadata`; лог задачи
+
+## Verify
+
+```bash
+just test && just benchmark
+```
+
+**Результат**: ✅ оба зелёные (476 tests passed, benchmark ≤ 5%)
+
+## Изменённые файлы
+
+- `logs/unified-book-metadata/task-t_0f07f923.log` — этот лог
+
+---
+
+**Branch**: feat/unified-book-metadata
+**Parent task**: t_ae51a14f (Task 1.5 — мост совместимости)
+**DoD шага 1**: выполнен ✅
