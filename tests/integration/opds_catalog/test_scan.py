@@ -233,8 +233,8 @@ class TestBookScaner(object):
         assert book.cat_type == 1
         assert book.title == "Драконьи Услуги"
         assert (
-            book.authors.get(full_name="Денис Куприянов").search_full_name
-            == "КУПРИЯНОВ ДЕНИС"
+            book.authors.get(full_name="Денис Валерьевич Куприянов").search_full_name
+            == "КУПРИЯНОВ ДЕНИС ВАЛЕРЬЕВИЧ"
         )
 
     def test_scanall(self):

@@ -209,15 +209,53 @@ class FB2(EbookMetaParser):
             ".//fb:description/fb:title-info/fb:author", namespaces=self._namespaces
         )
         authors = []
+        seen_authors: set[tuple[str, str, str, str]] = set()
         for node in authors_nodes:
             first = node.find("fb:first-name", namespaces=self._namespaces)
+            middle = node.find("fb:middle-name", namespaces=self._namespaces)
             last = node.find("fb:last-name", namespaces=self._namespaces)
-            f_text = first.text if first is not None else ""
-            l_text = last.text if last is not None else ""
+            initials = node.find("fb:initials", namespaces=self._namespaces)
+
+            f_text = (first.text or "").strip() if first is not None else ""
+            m_text = (middle.text or "").strip() if middle is not None else ""
+            l_text = (last.text or "").strip() if last is not None else ""
+            i_text = (initials.text or "").strip() if initials is not None else ""
+
+            # Правила из design.md §2.2:
+            # - full_name = «Имя Отчество Фамилия» (склейка непустых частей через пробел)
+            # - только initials → full_name = initials (автор БОЛЬШЕ не отбрасывается)
+            # - ни имени, ни initials → запись не создаётся
+            # - last_name — как в источнике, без повторного разбивания (R-1 «Иванов, Иван»)
+
+            # Проверяем: есть ли хотя бы одно имя (first/last/middle) или initials
+            has_name = bool(f_text or m_text or l_text)
+            has_initials = bool(i_text)
+
+            if not has_name and not has_initials:
+                # Ни имени, ни initials — пропускаем
+                continue
+
+            # Собираем full_name
+            if has_name:
+                # Есть хотя бы одно имя — склеиваем непустые части
+                full_name = " ".join(filter(None, [f_text, m_text, l_text]))
+            else:
+                # Только initials — full_name = initials
+                full_name = i_text
+
+            # Дедупликация: точные дубликаты после trim (первое вхождение)
+            author_key = (full_name, f_text, m_text, l_text)
+            if author_key in seen_authors:
+                continue
+            seen_authors.add(author_key)
+
             authors.append(
                 Author(
-                    full_name=f"{f_text or ''} {l_text or ''}".strip(),
-                    last_name=l_text or "",
+                    full_name=full_name,
+                    first_name=f_text,
+                    middle_name=m_text,
+                    last_name=l_text,
+                    initials=i_text,
                 )
             )
         self._metadata_cache["authors"] = authors

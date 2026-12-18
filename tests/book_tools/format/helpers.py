@@ -10,11 +10,13 @@ class Author:
         first_name: Имя автора
         middle_name: Среднее имя (отчество)
         last_name: Фамилия автора
+        initials: Инициалы (когда нет first-name/last-name)
     """
 
     first_name: str | None = None
     middle_name: str | None = None
     last_name: str = ""
+    initials: str = ""
 
 
 def fb2_book_fabric(
@@ -57,6 +59,9 @@ def fb2_book_fabric(
             if author.last_name:
                 last_name_el = ET.SubElement(author_el, "last-name")
                 last_name_el.text = author.last_name
+            if author.initials:
+                initials_el = ET.SubElement(author_el, "initials")
+                initials_el.text = author.initials
 
     return b'<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(
         root, encoding="utf-8"
