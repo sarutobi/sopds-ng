@@ -1,0 +1,75 @@
+Лог задачи t_fa7378ef — Проверка матрицы парсинга Author по REQ-UM-05
+=======================================================================
+
+Дата: 2026-12-19 (QA, профиль qa)
+Ветка: feat/unified-book-metadata
+Проверяемое состояние: 30c0a76c (inpx_adapter REQ-UM-05) + 4094cc32 (QA-тесты)
+
+Спецификация
+------------
+- requirements.md §3.5 (REQ-UM-05), tasks.md Task 5.2, design.md §2.5:
+  * «Фам, Имя, Отч.» → last_name=часть[0], first_name=часть[1],
+    middle_name=" ".join(часть[2:]), full_name=исходная строка;
+  * без запятой → только full_name;
+  * пустая строка / пробелы → запись не создаётся;
+  * несколько значений (разделитель «:») → отдельный Author на значение.
+- design.md §2.5: InpxParser НЕ меняется — AUTHOR уже split по
+  inpx_itemseparator=":"; адаптер получает список значений.
+
+Результат проверки реализации
+-----------------------------
+inpx_adapter.to_book_metadata СООТВЕТСТВУЕТ REQ-UM-05 / Task 5.2 / design.md §2.5.
+Расхождений не найдено, исправления реализации не потребовались.
+Диф 30c0a76c относительно a44b525d затрагивает только разбор авторов
+(плоский AuthorMetadata → структурированный Author); маппинг title/genres/
+series/docdate/lang/annotation не изменён (только смена типов DTO).
+
+Добавленные тесты (коммит 4094cc32, test:)
+------------------------------------------
+tests/unit/opds_catalog/test_inpx_adapter.py: +274 строки, +26 тест-кейсов
+(было 13 → стало 39):
+
+1. TestInpxAdapterAuthorMatrix::test_author_parsing_matrix — 12 кейсов:
+   last_first_middle, last_first, four_parts_middle_joined,
+   no_comma_two_words, single_word, empty_string, whitespace_only,
+   tabs_newlines, two_values_mixed_formats, three_values_with_empty_skipped,
+   trim_plain, trim_structured.
+2. TestInpxAdapterOtherFields — 7 кейсов (защита маппинга остальных полей
+   BookMetadata от регрессий): defaults_lang_ru, trim_and_filter,
+   series: empty/whitespace_skipped/valid/bad_serno_fallback_zero/
+   empty_serno_fallback_zero.
+3. TestInpxAdapterFromRawInpx::test_colon_separator_chain — 7 кейсов
+   end-to-end через InpxParser на реальной строке INP (django_db):
+   two_structured_via_colon, structured_plus_plain, three_plain_values,
+   empty_author_field, trailing_colon_empty_removed,
+   whitespace_value_skipped_by_adapter, trim_inside_colon_chain.
+   Сочетание запятых и «:» проверено на уровне всей цепочки
+   parser → adapter.
+
+Ожидания взяты из таблицы design.md §2.5 (спецификация), а не из поведения
+реализации — тесты не закрепляют ошибочную реализацию.
+
+Верификация
+-----------
+1. Мутационная проверка (тесты не вакуумны): отключение разбора по запятой
+   (if "," in name → if False) привело к 16 падениям новых тестов;
+   реализация восстановлена.
+2. Целевой файл: 39 passed (exit 0).
+3. Полный регресс just test в изолированном worktree на коммите 4094cc32:
+   515 passed, 0 failed, 0 warnings, exit 0 (19.56s).
+   Базовый уровень 489 (30c0a76c) + 26 новых = 515.
+4. Pre-commit на коммите 4094cc32: ruff, ruff-format, mypy, project tests —
+   все Passed.
+5. just lint: чисто для зоны задачи; предсуществующий формат-дрейф
+   src/opds_catalog/feeds.py (вне задачи) не тронут.
+
+Инциденты среды
+---------------
+- 01:41:34 внешний `git reset` в общем дереве затёр незакоммиченные
+  изменения теста; работа восстановлена и закоммичена в 01:46:53.
+- В общем дереве параллельно правятся src/opds_catalog/sopdscan.py и
+  src/opds_catalog/services/raw_adapter.py (соседняя задача t_63c5bcf6);
+  незавершённые правки временно ломают FB2-путь (9 integration-падений).
+  Регресс для состояния задачи t_fa7378ef выполнялся в изолированном
+  worktree на фиксированном коммите 4094cc32 — на это состояние
+  регрессий нет.
