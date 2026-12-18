@@ -9,20 +9,24 @@ import re
 from dataclasses import dataclass
 from typing import Iterable, Protocol
 
+from book_tools.dto import Author, BookMetadata
 from opds_catalog.models import (
     SIZE_AUTHOR_NAME,
     SIZE_BOOK_TITLE,
     SIZE_GENRE,
     SIZE_SERIES,
-    Author,
     Book,
     Catalog,
-    Genre,
-    Series,
     bseries,
 )
-from opds_catalog.services.dto import (
-    BookMetadata,
+from opds_catalog.models import (
+    Author as AuthorModel,
+)
+from opds_catalog.models import (
+    Genre as GenreModel,
+)
+from opds_catalog.models import (
+    Series as SeriesModel,
 )
 from opds_catalog.utils import getlangcode
 
@@ -57,9 +61,9 @@ class SnapshotSource(Protocol):
     Позволяет передать результат read-snapshot, выполненного ВНЕ write-транзакции.
     """
 
-    def authors(self) -> Iterable[tuple[str, Author]]: ...
-    def genres(self) -> Iterable[tuple[str, Genre]]: ...
-    def series(self) -> Iterable[tuple[str, Series]]: ...
+    def authors(self) -> Iterable[tuple[str, AuthorModel]]: ...
+    def genres(self) -> Iterable[tuple[str, GenreModel]]: ...
+    def series(self) -> Iterable[tuple[str, SeriesModel]]: ...
 
 
 class BookWriter:
@@ -67,9 +71,9 @@ class BookWriter:
 
     def __init__(self, logger: logging.Logger | None = None) -> None:
         self._logger = logger or logging.getLogger(__name__)
-        self._authors: dict[str, Author] = {}
-        self._genres: dict[str, Genre] = {}
-        self._series: dict[str, Series] = {}
+        self._authors: dict[str, AuthorModel] = {}
+        self._genres: dict[str, GenreModel] = {}
+        self._series: dict[str, SeriesModel] = {}
         self._cats: dict[str, Catalog] = {}
 
     def _normalize_string(self, value: str, type: str) -> str:
@@ -137,9 +141,59 @@ class BookWriter:
         for key, series in source.series():
             self._series[self._cache_key(key, "series")] = series
 
-    def _resolve_author(self, full_name: str) -> Author:
-        """Резолвер автора: кэш -> БД -> create."""
-        key = self._cache_key(full_name, "author")
+    def _resolve_author(
+        self,
+        author_meta: Author | str,
+    ) -> AuthorModel | None:
+        """Резолвер автора: канон REQ-BW-08 -> кэш -> БД -> create.
+
+        Принимает структурированный ``Author`` (единый DTO), строку ``full_name``
+        или legacy-``AuthorMetadata`` (до шага 3, REQ-UM-06).
+
+        Канон (REQ-BW-08):
+        1. last_name непустой → ключ = «Фамилия Имя Отчество».upper()
+        2. last_name пуст, initials непустой → ключ = initials.upper() (БЕЗ перестановки)
+        3. иначе (структурированных полей нет) → fallback: текущая эвристика по full_name
+        """
+        if isinstance(author_meta, str):
+            full_name = author_meta
+            last_name = ""
+            first_name = ""
+            middle_name = ""
+            initials = ""
+        elif hasattr(author_meta, "last_name"):
+            # Единый DTO book_tools.dto.Author (структурные поля)
+            full_name = author_meta.full_name
+            last_name = author_meta.last_name
+            first_name = author_meta.first_name
+            middle_name = author_meta.middle_name
+            initials = author_meta.initials
+        else:
+            # Legacy-совместимость: opds_catalog.services.dto.AuthorMetadata
+            # (имеет только full_name/sortkey; до шага 3, REQ-UM-06)
+            full_name = author_meta.full_name
+            last_name = ""
+            first_name = ""
+            middle_name = ""
+            initials = ""
+
+        # Канон REQ-BW-08: ключ из структурных данных
+        if last_name:
+            # last_name → «Фамилия Имя Отчество».upper()
+            parts = [last_name, first_name, middle_name]
+            full_name_key = " ".join(p for p in parts if p).upper()
+        elif initials:
+            # initials — без перестановки, UPPER
+            full_name_key = initials.upper()
+        else:
+            # Fallback: эвристика по full_name (текущая логика)
+            full_name_key = self._normalize_string(full_name, "author")
+
+        if not full_name_key:
+            # Пустой ключ — пропускаем (автор не может быть создан без имени)
+            return None
+
+        key = full_name_key[:SIZE_AUTHOR_NAME]
         if key in self._authors:
             return self._authors[key]
 
@@ -147,27 +201,37 @@ class BookWriter:
         # filter().first() вместо get(): в search_full_name нет unique,
         # при дублях get() упадёт на MultipleObjectsReturned.
         # order_by('id') — детерминированный выбор при дублях (SEC-аудит)
-        author = Author.objects.filter(search_full_name=key).order_by("id").first()
+        author = AuthorModel.objects.filter(search_full_name=key).order_by("id").first()
         if author is None:
-            author = Author.objects.create(
-                full_name=full_name[:SIZE_AUTHOR_NAME],
+            # Отображаемое имя: если full_name пуст, но есть структурные поля — собрать их
+            display_name = full_name
+            if not display_name:
+                # Собрать «имя отчество фамилия» из полей
+                parts = [first_name, middle_name, last_name]
+                display_name = " ".join(p for p in parts if p)
+            if not display_name:
+                # Нет ни full_name, ни структурных полей — пропускаем
+                return None
+
+            author = AuthorModel.objects.create(
+                full_name=display_name[:SIZE_AUTHOR_NAME],
                 search_full_name=key,
-                lang_code=getlangcode(full_name),
+                lang_code=getlangcode(display_name),
             )
 
         self._authors[key] = author
         return author
 
-    def _resolve_genre(self, genre_name: str) -> Genre:
+    def _resolve_genre(self, genre_name: str) -> GenreModel:
         """Резолвер жанра: кэш -> БД -> create."""
         key = self._cache_key(genre_name, "genre")
         if key in self._genres:
             return self._genres[key]
 
         try:
-            genre = Genre.objects.get(genre=key)
-        except Genre.DoesNotExist:
-            genre = Genre.objects.create(
+            genre = GenreModel.objects.get(genre=key)
+        except GenreModel.DoesNotExist:
+            genre = GenreModel.objects.create(
                 genre=key,
                 section="Unknown genre",
                 subsection=key,
@@ -176,7 +240,7 @@ class BookWriter:
         self._genres[key] = genre
         return genre
 
-    def _resolve_series(self, series_name: str) -> Series:
+    def _resolve_series(self, series_name: str) -> SeriesModel:
         """Резолвер серии: кэш -> БД -> create."""
         # Ключ для кэша и поиска в БД всегда нормализован
         key = self._cache_key(series_name, "series")
@@ -185,10 +249,10 @@ class BookWriter:
 
         try:
             # Поиск по нормализованному ключу в search_ser
-            series = Series.objects.get(search_ser=key)
-        except Series.DoesNotExist:
+            series = SeriesModel.objects.get(search_ser=key)
+        except SeriesModel.DoesNotExist:
             # При создании сохраняем оригинальное имя в ser, а ключ в search_ser
-            series = Series.objects.create(
+            series = SeriesModel.objects.create(
                 ser=series_name[:SIZE_SERIES],
                 search_ser=key,
                 lang_code=getlangcode(series_name),
@@ -268,7 +332,10 @@ class BookWriter:
         # Используем единый канон нормализации для авторов
         authors_linked = 0
         for a_meta in meta.authors:
-            author = self._resolve_author(a_meta.full_name)
+            author = self._resolve_author(a_meta)
+            if author is None:
+                # Автор не создан (пустое имя) — пропускаем
+                continue
             book.authors.add(author)
             authors_linked += 1
 

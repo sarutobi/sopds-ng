@@ -1,5 +1,6 @@
 """Адаптер для преобразования сырых данных INPX в унифицированные метаданные книги."""
 
+from book_tools.dto import Author, BookMetadata, Series
 from opds_catalog.inpx_parser import (
     sAuthor,
     sDate,
@@ -9,7 +10,6 @@ from opds_catalog.inpx_parser import (
     sSerNo,
     sTitle,
 )
-from opds_catalog.services.dto import AuthorMetadata, BookMetadata, SeriesMetadata
 
 
 def to_book_metadata(raw_data: dict, rel_path: str) -> BookMetadata:
@@ -19,11 +19,28 @@ def to_book_metadata(raw_data: dict, rel_path: str) -> BookMetadata:
     :param rel_path: Относительный путь к архиву/каталогу.
     :returns: Объект BookMetadata.
     """
-    # Авторы
+    # Разделитель «:» уже разобран в InpxParser (inpx_itemseparator) —
+    # raw_data[sAuthor] это список значений; каждое разбираем по запятым.
     authors_raw = raw_data.get(sAuthor, [])
-    authors = [
-        AuthorMetadata(full_name=name.strip()) for name in authors_raw if name.strip()
-    ]
+    authors: list[Author] = []
+    for raw_name in authors_raw:
+        name = raw_name.strip()
+        if not name:
+            # Пустое или состоящее из пробелов значение — автор не создаётся
+            continue
+        if "," in name:
+            parts = [part.strip() for part in name.split(",")]
+            authors.append(
+                Author(
+                    full_name=name,
+                    last_name=parts[0],
+                    first_name=parts[1] if len(parts) > 1 else "",
+                    middle_name=" ".join(parts[2:]) if len(parts) > 2 else "",
+                )
+            )
+        else:
+            # Без запятой: порядок слов неизвестен — только full_name
+            authors.append(Author(full_name=name))
 
     # Жанры
     genres_raw = raw_data.get(sGenre, [])
@@ -41,7 +58,7 @@ def to_book_metadata(raw_data: dict, rel_path: str) -> BookMetadata:
     for s_name in series_raw:
         name = s_name.strip()
         if name:
-            series.append(SeriesMetadata(name=name, series_no=ser_no))
+            series.append(Series(name=name, series_no=ser_no))
 
     return BookMetadata(
         title=raw_data.get(sTitle, "").strip(),
