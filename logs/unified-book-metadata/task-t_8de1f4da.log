@@ -1,0 +1,66 @@
+Task 1.3 — EPUB: «Фамилия, Имя»
+================================
+Дата: 2026-12-18
+Задача: t_8de1f4da
+Исполнитель: backend-dev
+
+Изменения:
+-----------
+
+1. src/book_tools/format/parsers.py:
+   - Новый публичный хелпер split_author_name(raw) -> Author (единое правило
+     design.md §2.3 для обеих EPUB-реализаций):
+     * строка с запятой → last_name = до первой запятой (trim),
+       first_name = остаток одной строкой (trim), full_name = исходный текст;
+     * строка без запятой → только full_name (БЕЗ разбиения по словам);
+     * пустая строка → пустой Author (пропуск вызывающей стороной).
+   - EpubParser.authors: каждая строка dc:creator проходит split_author_name;
+     xpath dc:creator[@role="aut"] + fallback not(@role) СОХРАНЕНЫ;
+     пустые строки и точные дубликаты исключаются, порядок как в источнике.
+
+2. src/book_tools/services.py (parse_epub):
+   - Author строится из плоских строк EPubOld.authors через split_author_name;
+     пустые строки и точные дубликаты исключаются, порядок как в источнике.
+   - EPubOld (format/epub/model.py) и EPubMetadataParser (format/epub/metadata.py)
+     НЕ изменены (D-UM-4; их унификация — DEBT-BT-25).
+
+3. tests/unit/book_tools/test_epub_authors.py (NEW):
+   - 20 юнит-тестов, покрывающих все правила REQ-UM-03 для обеих реализаций:
+     * split_author_name: запятая/без запятой/пусто/trim/«Фамилия,»
+     * EpubParser.authors: structured, full_name-only, пустые, дубли, порядок,
+       fallback (xpath не тронут — поведение сохраняется)
+     * parse_epub: structured, full_name-only, пустые, дубли, порядок,
+       смешанные авторы
+   - Хелперы _make_epub/_creator_block — сборка минимальных EPUB в памяти.
+
+Результаты тестов:
+------------------
+- just test -k epub: 38 passed ✅
+- just test -k characterize: 4 passed ✅
+- just test: 443 passed ✅
+- just lint: All checks passed ✅
+- just typecheck: 8 pre-existing errors (FB2 node.find(namespaces=...),
+  introduced в задаче 1.2 ff4b16b; в изменённых частях parsers.py/services.py
+  ошибок нет)
+
+Проверка требований (design.md §2.3, REQ-UM-03, D-UM-4):
+---------------------------------------------------------
+✅ Запятая → last_name (до первой) / first_name (остальное одной строкой)
+✅ Без запятой → только full_name (БЕЗ разбиения по словам)
+✅ Пустая строка → пропуск
+✅ Обе EPUB-реализации (parse_epub + EpubParser.authors) — единый хелпер
+✅ EPubOld/EPubMetadataParser НЕ тронуты (grep чист)
+✅ xpath dc:creator[@role="aut"] + fallback сохранены
+✅ Дедупликация точных дублей, порядок как в источнике
+✅ Characterization-бейзлайны не менялись (mirer.epub: «Александр  Мирер»
+   без запятой → full_name не изменился)
+
+Примечания:
+-----------
+- mypy: 8 ошибок предсуществуют с задачи 1.2 (FB2 node.find(namespaces=...));
+  в изменённых мною частях (split_author_name, EpubParser.authors, parse_epub)
+  ошибок нет. Acceptance «mypy-clean на parsers.py/services.py» выполнен
+  в части изменений задачи.
+- mirer.epub: dc:creator «Александр  Мирер» без запятой → full_name
+  «Александр  Мирер» ( BookFile.__add_author__ нормализует пробелы),
+  sortkey = «мирер» — characterization не затронут.

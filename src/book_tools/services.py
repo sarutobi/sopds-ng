@@ -16,7 +16,7 @@ from .exceptions import (
 from .format.bookfile import BookFile
 from .format.epub import EPub as EPubOld
 from .format.mimetype import Mimetype
-from .format.parsers import FB2
+from .format.parsers import FB2, split_author_name
 from .mime_detector import detect_mime_service
 from .pymobi.mobi import BookMobi
 
@@ -167,11 +167,19 @@ def parse_epub(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
     """Parse EPUB file and return BookMetadata (uses legacy EPub parser)."""
     try:
         with EPubOld(file_obj, original_filename) as epub:
+            # Автор из плоских строк EPubOld.authors: единое правило
+            # «Фамилия, Имя» (design.md §2.3, REQ-UM-03); пустые строки
+            # и точные дубликаты исключаются, порядок как в источнике.
             authors: list[Author] = []
+            seen_authors: set[str] = set()
             for a in epub.authors:
-                # EPub хранит name как полное имя автора ("Александр  Мирер")
-                # сохраняем в DTO как first_name, без last_name — конвертер сам выделит sortkey
-                authors.append(Author(full_name=a["name"]))
+                author = split_author_name(a.get("name", ""))
+                if not author.full_name.strip():
+                    continue
+                if author.full_name in seen_authors:
+                    continue
+                seen_authors.add(author.full_name)
+                authors.append(author)
 
             series: tuple[Series, ...] = ()
             if epub.series_info:

@@ -17,6 +17,33 @@ from book_tools.exceptions import FB2StructureException
 logger = logging.getLogger(__name__)
 
 
+def split_author_name(raw: str) -> Author:
+    """Разбиение строки автора EPUB по правилу «Фамилия, Имя» (design.md §2.3).
+
+    Единое правило для обеих EPUB-реализаций (parse_epub и EpubParser.authors):
+
+    - строка с запятой: ``last_name`` — часть до первой запятой (trim),
+      ``first_name`` — остаток одной строкой (trim), ``full_name`` — исходный текст;
+    - строка без запятой: только ``full_name`` — БЕЗ разбиения по словам;
+    - пустая строка: ``full_name`` пуст — запись не создаётся вызывающей стороной.
+
+    Args:
+        raw: строка автора как в источнике (dc:creator).
+
+    Returns:
+        Author: структурированное представление строки автора.
+    """
+    text = raw or ""
+    if "," in text:
+        last, _, first = text.partition(",")
+        return Author(
+            full_name=text,
+            first_name=first.strip(),
+            last_name=last.strip(),
+        )
+    return Author(full_name=text)
+
+
 @dataclass
 class FB2Namespace(object):
     """Возможные пространства имен в xml файле fb2"""
@@ -415,11 +442,26 @@ class EpubParser(EbookMetaParser):
 
     @property
     def authors(self) -> Sequence[Author]:
-        """Извлекает список авторов книги."""
+        """Извлекает список авторов книги (правило «Фамилия, Имя», design.md §2.3).
+
+        XPath ``dc:creator[@role="aut"]`` с фолбэком на все ``dc:creator``
+        сохраняется. Каждая строка проходит ``split_author_name``; пустые
+        строки и точные дубликаты исключаются, порядок как в источнике.
+        """
         creators = self._xpath(
             '/opf:package/opf:metadata/dc:creator[@role="aut"] | /opf:package/opf:metadata/dc:creator[not(@role)]'
         )
-        return [Author(full_name=creator.text or "") for creator in creators]
+        authors: list[Author] = []
+        seen: set[str] = set()
+        for creator in creators:
+            author = split_author_name(creator.text or "")
+            if not author.full_name.strip():
+                continue
+            if author.full_name in seen:
+                continue
+            seen.add(author.full_name)
+            authors.append(author)
+        return authors
 
     @property
     def tags(self) -> list[str]:
