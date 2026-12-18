@@ -226,7 +226,7 @@ def parse_mobi(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
 
     authors: list[Author] = []
     raw_author = bm["author"] or ""
-    if raw_author:
+    if raw_author.strip():
         # Полное имя как в источнике (strip по краям)
         authors.append(Author(full_name=raw_author.strip()))
 
