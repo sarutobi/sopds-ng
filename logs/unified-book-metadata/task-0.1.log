@@ -1,0 +1,54 @@
+# Task 0.1 — Бейзлайн производительности (UB-M)
+
+Дата: 2026-12-18
+Ветка: feat/unified-book-metadata
+Основание: REQ-NF-03, design.md §4.4, tasks.md Task 0.1
+
+## Ход работы
+
+1. Запущен `just benchmark > logs/unified-book-metadata/benchmark-baseline.txt`.
+   Выявлен дефект: бенчмарк-тесты `tests/benchmarks/test_scan_benchmark.py`
+   помечены `@pytest.mark.benchmark`, но НЕ используют fixture `benchmark`
+   pytest-benchmark — плагин ничего не замерял
+   («PytestBenchmarkWarning: Not saving anything, no benchmarks have been run!»),
+   лог не содержал значений (Acceptance: «лог содержит значения» — не выполнялся).
+
+2. Исправлен тест (минимальная правка инфраструктуры):
+   - fixture `run_scan_benchmark` теперь возвращает вызываемый объект `run_scan()`
+     (ранее возвращала dict — pytest-benchmark требует callable);
+   - тесты вызывают `benchmark(run_scan_benchmark)` — плагин корректно
+     замеряет время и количество запросов;
+   - маркер `@pytest.mark.benchmark` сохранён (селекция `-m benchmark`);
+   - логика замера (perf_counter + QueryCounter, два прогона scan_all) не изменена;
+   - запись в `logs/book-writer-service/baseline.md` сохранена как была.
+
+## Результаты
+
+### just benchmark (pytest-benchmark, 5 раундов)
+
+| Тест | Min (ms) | Mean (ms) | Median (ms) | Rounds |
+|---|---|---|---|---|
+| test_scan_performance_baseline | 146.82 | 147.85 | 147.98 | 5 |
+| test_benchmark_results_capture | 146.50 | 147.51 | 147.40 | 5 |
+
+Бейзлайн зафиксирован в `logs/unified-book-metadata/benchmark-baseline.txt`.
+
+### Замер из baseline.md (последние прогоны)
+
+- Books: 100
+- First pass: ~0.15s, 1088 queries (первый прогон — заполнение)
+- Repeat pass: ~0.07s, 428 queries (повторный — идемпотентность/кэш)
+
+Значения согласуются с историей baseline.md (2026-10-17…10-18: 0.13–0.15s / 0.04–0.08s).
+
+## Верификация
+
+- `just benchmark` — exit 0, 2 passed, лог содержит значения (таблица benchmark)
+- `just test` — 409 passed, exit 0 (без регрессий)
+- `just lint` — All checks passed
+
+## Изменённые файлы
+
+- tests/benchmarks/test_scan_benchmark.py — фикс fixture/test для pytest-benchmark
+- logs/unified-book-metadata/benchmark-baseline.txt — бейзлайн (git-ignored, добавлен форсом)
+- logs/unified-book-metadata/task-0.1.log — этот лог

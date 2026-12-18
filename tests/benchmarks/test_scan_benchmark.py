@@ -30,10 +30,12 @@ class QueryCounter:
 @pytest.fixture
 def run_scan_benchmark(tmp_path, monkeypatch, benchmark_config):
     """
-    Фикстура для проведения замера производительности полного цикла scan_all().
+    Фикстура: возвращает вызываемый объект, выполняющий полный цикл scan_all().
+
+    Замер времени и количества SQL-запросов выполняется вызывающей стороной
+    (например, pytest-benchmark fixture).
     """
     settings.DEBUG = True
-    # 1. Подготовка данных (N книг в INPX)
 
     books_count = benchmark_config["books_count"]
     records = [
@@ -57,50 +59,51 @@ def run_scan_benchmark(tmp_path, monkeypatch, benchmark_config):
     monkeypatch.setattr(constance_config, "SOPDS_INPX_ENABLE", True)
     monkeypatch.setattr(constance_config, "SOPDS_INPX_SKIP_UNCHANGED", False)
 
-    scanner_svc = opdsScanner()
+    def run_scan():
+        """Один полный прогон scan_all(); возвращает метрики времени и запросов."""
+        scanner_svc = opdsScanner()
+        # Первый прогон (заполнение)
+        with QueryCounter() as qc:
+            start_time = time.perf_counter()
+            scanner_svc.scan_all()
+            end_time = time.perf_counter()
 
-    # Замеряем время и запросы для первого прогона (заполнение)
-    with QueryCounter() as qc:
-        start_time = time.perf_counter()
-        scanner_svc.scan_all()
-        end_time = time.perf_counter()
+        first_pass_time = end_time - start_time
+        first_pass_queries = qc.count
 
-    first_pass_time = end_time - start_time
-    first_pass_queries = qc.count
+        # Повторный прогон (идемпотентность/кэш)
+        scanner_svc.init_stats()
+        with QueryCounter() as qc_repeat:
+            start_time_rep = time.perf_counter()
+            scanner_svc.scan_all()
+            end_time_rep = time.perf_counter()
 
-    # Замеряем время и запросы для повторного прогона (идемпотентность/кэш)
-    scanner_svc.init_stats()
-    with QueryCounter() as qc_repeat:
-        start_time_rep = time.perf_counter()
-        scanner_svc.scan_all()
-        end_time_rep = time.perf_counter()
+        repeat_pass_time = end_time_rep - start_time_rep
+        repeat_pass_queries = qc_repeat.count
 
-    repeat_pass_time = end_time_rep - start_time_rep
-    repeat_pass_queries = qc_repeat.count
+        return {
+            "books_count": books_count,
+            "first_pass": {"time": first_pass_time, "queries": first_pass_queries},
+            "repeat_pass": {"time": repeat_pass_time, "queries": repeat_pass_queries},
+        }
 
-    return {
-        "books_count": books_count,
-        "first_pass": {"time": first_pass_time, "queries": first_pass_queries},
-        "repeat_pass": {"time": repeat_pass_time, "queries": repeat_pass_queries},
-    }
+    return run_scan
 
 
-@pytest.mark.benchmark
 @pytest.mark.benchmark
 @pytest.mark.django_db
-def test_scan_performance_baseline(run_scan_benchmark):
-    """Запуск бенчмарка и верификация того, что он отработал."""
-    results = run_scan_benchmark
+def test_scan_performance_baseline(run_scan_benchmark, benchmark):
+    """Замер scan_all() через pytest-benchmark; верификация, что он отработал."""
+    results = benchmark(run_scan_benchmark)
     assert results["books_count"] == 100
     assert results["first_pass"]["queries"] > 0
 
 
 @pytest.mark.benchmark
-@pytest.mark.benchmark
 @pytest.mark.django_db
-def test_benchmark_results_capture(run_scan_benchmark):
-    """Запись результатов в baseline.md."""
-    results = run_scan_benchmark
+def test_benchmark_results_capture(run_scan_benchmark, benchmark):
+    """Запись результатов в baseline.md (замер через pytest-benchmark)."""
+    results = benchmark(run_scan_benchmark)
 
     log_dir = Path("logs/book-writer-service")
     log_dir.mkdir(parents=True, exist_ok=True)
