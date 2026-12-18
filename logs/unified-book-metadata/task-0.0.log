@@ -1,0 +1,61 @@
+# Task 0.0 — Проверка characterization-бейзлайнов (DEBT-CAT-17)
+
+**Дата**: 2026-12-18
+**Ветка**: feat/unified-book-metadata
+**Исполнитель**: backend-dev
+
+## Результат
+
+### 1. Команда `just test -k characterize`
+
+```
+4 passed, 405 deselected in 0.70s
+```
+
+Тесты:
+- `tests/integration/opds_catalog/test_scanner_characterize_inpx.py` — 2 passed
+- `tests/integration/opds_catalog/test_scanner_characterize_rawscan.py` — 2 passed
+
+**Статус**: ✅ Зелёный
+**Вывод**: DEBT-CAT-17 закрыт — characterization-бейзлайны актуальны и не блокируют pre-commit.
+
+### 2. Проверка фикстур R-1…R-15
+
+**Файл**: `tests/fixtures/fixture_scanner_data.py`
+
+Проверка: фикстуры boundary-кейсов **не содержат** middle-name/initials.
+
+Используемые поля в Author-фикстурах (только `last_name`, изредка `first_name`):
+- R-1: `Author(last_name="Иванов, Иван")`
+- R-2: `Author(last_name="Пушкин")`
+- R-4: `Author(last_name="Бисмарк", first_name="фон")`
+- R-5: `Author(last_name="Автор 1")`, `Author(last_name="Автор 2")`
+- R-11: `Author(last_name="Автор_!@#")`
+- R-15: `Author(last_name="А" * 130)`
+
+Поля `middle_name` и `initials` **НЕ используются** в фикстурах R-1…R-15.
+
+**Подтверждение D-UM-2/D-UM-3**: типовые кейсы не содержат structured-данных авторов (middle-name, initials) — изменение поведения FB2-парсера (задача 1.2) не заденет characterization-бейзлайны в типовой части.
+
+### 3. Бейзлайны
+
+#### rawscan_baseline.json
+
+- **Размер**: 402 строки, 7 авторов, 19 книг, stats: 1 bad_book (R-13)
+- **Статус**: актуален, тесты зелёные
+- **Особенности**: порядок записей детерминирован (коммит 8e25b06)
+
+#### inpx_baseline.json
+
+- **Размер**: 118 строк, 2 автора, 2 книги, 12 skipped
+- **Статус**: актуален, тесты зелёные
+
+### 4. Выводы
+
+1. **DEBT-CAT-17 закрыт**: characterization-бейзлайны актуальны, `just test -k characterize` зелёный.
+2. **Фикстуры R-1…R-15 не содержат middle-name/initials**: подтверждено — задача 1.2 (FB2 structured authors) может proceeding.
+3. **Бейзлайны готовы**: изменения парсеров в задачах 1.1…1.4 выполняются с уверенностью, что characterization-тесты зафиксируют корректное поведение.
+
+---
+
+**Следующая задача**: 0.1 — Бейзлайн производительности (`just benchmark`).
