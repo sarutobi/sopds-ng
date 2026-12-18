@@ -6,11 +6,12 @@ import zipfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from io import BytesIO
-from typing import Any
+from typing import Any, Sequence
 
 from lxml import etree
 from lxml.etree import _Element
 
+from book_tools.dto import Author
 from book_tools.exceptions import FB2StructureException
 
 logger = logging.getLogger(__name__)
@@ -42,11 +43,13 @@ class EbookMetaParser(ABC):
         """
         ...
 
+    @property
     @abstractmethod
     def title(self) -> str:
         """Извлечение заголовка книги"""
         ...
 
+    @property
     @abstractmethod
     def description(self) -> bytes | None:
         """
@@ -59,16 +62,18 @@ class EbookMetaParser(ABC):
         """
         ...
 
+    @property
     @abstractmethod
-    def authors(self) -> list[tuple[str, str]]:
+    def authors(self) -> Sequence[Author]:
         """
         Извлечение списка авторов книги
 
         Returns:
-            list[tuple[str,str]]: Список авторов в формате (Автор, поисковая строка)
+            Sequence[Author]: Список авторов книги
         """
         ...
 
+    @property
     @abstractmethod
     def tags(self) -> list[str]:
         """
@@ -79,6 +84,7 @@ class EbookMetaParser(ABC):
         """
         ...
 
+    @property
     @abstractmethod
     def series_info(self) -> dict[str, str]:
         """
@@ -91,6 +97,7 @@ class EbookMetaParser(ABC):
         """
         ...
 
+    @property
     @abstractmethod
     def language_code(self) -> str:
         """
@@ -101,6 +108,7 @@ class EbookMetaParser(ABC):
         """
         ...
 
+    @property
     @abstractmethod
     def docdate(self) -> str:
         """Извлечение даты формирования книги.
@@ -206,7 +214,12 @@ class FB2(EbookMetaParser):
             last = node.find("fb:last-name", namespaces=self._namespaces)
             f_text = first.text if first is not None else ""
             l_text = last.text if last is not None else ""
-            authors.append((f"{f_text or ''} {l_text or ''}".strip(), l_text or ""))
+            authors.append(
+                Author(
+                    full_name=f"{f_text or ''} {l_text or ''}".strip(),
+                    last_name=l_text or "",
+                )
+            )
         self._metadata_cache["authors"] = authors
 
         genres_nodes = root.xpath(
@@ -303,7 +316,7 @@ class FB2(EbookMetaParser):
         return None
 
     @property
-    def authors(self) -> list[tuple[str, str]]:
+    def authors(self) -> Sequence[Author]:
         return self._metadata_cache.get("authors", [])
 
     @property
@@ -363,12 +376,12 @@ class EpubParser(EbookMetaParser):
         return title.text if title is not None else ""
 
     @property
-    def authors(self) -> list[str]:
+    def authors(self) -> Sequence[Author]:
         """Извлекает список авторов книги."""
         creators = self._xpath(
             '/opf:package/opf:metadata/dc:creator[@role="aut"] | /opf:package/opf:metadata/dc:creator[not(@role)]'
         )
-        return [creator.text for creator in creators]
+        return [Author(full_name=creator.text or "") for creator in creators]
 
     @property
     def tags(self) -> list[str]:

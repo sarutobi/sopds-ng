@@ -3,7 +3,7 @@ import logging
 import os
 import zipfile
 from io import BytesIO
-from typing import BinaryIO, Callable, Optional
+from typing import BinaryIO, Callable
 
 from .dto import Author, BookMetadata, Series
 from .exceptions import (
@@ -73,32 +73,31 @@ def book_metadata_to_bookfile(
     book_file.__set_title__(meta.title)
 
     for author in meta.authors:
-        name_parts = [
-            p for p in (author.first_name, author.middle_name, author.last_name) if p
-        ]
-        name = " ".join(name_parts)
-        sortkey = author.last_name or name.split()[-1] if name else ""
+        name = author.full_name.strip()
+        if not name:
+            continue
+        sortkey = author.last_name or name.split()[-1]
         book_file.__add_author__(name, sortkey)
 
     for genre in meta.genres:
         book_file.__add_tag__(genre)
 
-    if meta.series is not None and meta.series.name:
-        book_file.series_info = {
-            "title": meta.series.name,
-            "index": str(meta.series.series_no),
-        }
+    if meta.series:
+        first_series = meta.series[0]
+        if first_series.name:
+            book_file.series_info = {
+                "title": first_series.name,
+                "index": str(first_series.series_no),
+            }
 
-    if meta.language:
-        book_file.language_code = meta.language
+    if meta.lang:
+        book_file.language_code = meta.lang
 
-    if meta.description:
-        book_file.description = meta.description
+    if meta.annotation:
+        book_file.description = meta.annotation
 
     if meta.docdate:
         book_file.__set_docdate__(meta.docdate)
-    elif meta.publication_date:
-        book_file.__set_docdate__(meta.publication_date.isoformat())
 
     return book_file
 
@@ -116,44 +115,28 @@ def parse_fb2(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
         raise
     except Exception as e:
         raise FB2StructureException(e) from e
-    return _fb2_parser_to_metadata(parser, file_obj, original_filename)
 
-
-def _fb2_parser_to_metadata(
-    parser: FB2,
-    file_obj: BinaryIO,
-    original_filename: str,
-) -> BookMetadata:
-    """Convert an FB2 parser result to BookMetadata."""
     title = parser.title or original_filename
-
-    authors: list[Author] = []
-    for name, sortkey in parser.authors:
-        parts = name.split()
-        first_name = parts[0] if parts else ""
-        last_name = parts[-1] if len(parts) > 1 else ""
-        middle_name = " ".join(parts[1:-1]) if len(parts) > 2 else None
-        authors.append(
-            Author(first_name=first_name, last_name=last_name, middle_name=middle_name)
-        )
-
-    series: Optional[Series] = None
+    authors = list(parser.authors)  # копируем список
+    series = ()
     if parser.series_info:
-        series = Series(
-            name=parser.series_info.get("title", ""),
-            series_no=int(parser.series_info.get("index", 0) or 0),
+        series = (
+            Series(
+                name=parser.series_info.get("title", ""),
+                series_no=int(parser.series_info.get("index", 0) or 0),
+            ),
         )
 
     genres = parser.tags or []
-    language = parser.language_code or ""
+    lang = parser.language_code or ""
 
-    description: Optional[str] = None
+    annotation: str = ""
     if parser.description is not None:
         desc = parser.description
         if isinstance(desc, bytes):
-            description = desc.decode("utf-8")
+            annotation = desc.decode("utf-8")
         else:
-            description = desc
+            annotation = desc
 
     docdate: str = parser.docdate or ""
 
@@ -162,8 +145,8 @@ def _fb2_parser_to_metadata(
         authors=authors,
         series=series,
         genres=genres,
-        language=language,
-        description=description,
+        lang=lang,
+        annotation=annotation,
         docdate=docdate,
     )
 
@@ -188,21 +171,23 @@ def parse_epub(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
             for a in epub.authors:
                 # EPub хранит name как полное имя автора ("Александр  Мирер")
                 # сохраняем в DTO как first_name, без last_name — конвертер сам выделит sortkey
-                authors.append(Author(first_name=a["name"]))
+                authors.append(Author(full_name=a["name"]))
 
-            series: Optional[Series] = None
+            series: tuple[Series, ...] = ()
             if epub.series_info:
                 idx = epub.series_info.get("index")
-                series = Series(
-                    name=epub.series_info.get("title", ""),
-                    series_no=int(idx) if idx else 0,
+                series = (
+                    Series(
+                        name=epub.series_info.get("title", ""),
+                        series_no=int(idx) if idx else 0,
+                    ),
                 )
 
             docdate: str = epub.docdate or ""
 
-            desc: str | None = None
+            annotation: str | None = None
             if epub.description:
-                desc = (
+                annotation = (
                     epub.description
                     if isinstance(epub.description, str)
                     else epub.description.decode("utf-8")
@@ -213,8 +198,8 @@ def parse_epub(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
                 authors=authors,
                 series=series,
                 genres=epub.tags or [],
-                language=epub.language_code or "",
-                description=desc,
+                lang=epub.language_code or "",
+                annotation=annotation or "",
                 docdate=docdate,
             )
     except Exception as e:
@@ -234,17 +219,12 @@ def parse_mobi(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
     authors: list[Author] = []
     raw_author = bm["author"] or ""
     if raw_author:
-        parts = raw_author.split()
-        first_name = parts[0] if parts else ""
-        last_name = parts[-1] if len(parts) > 1 else ""
-        middle_name = " ".join(parts[1:-1]) if len(parts) > 2 else None
-        authors.append(
-            Author(first_name=first_name, last_name=last_name, middle_name=middle_name)
-        )
+        # Полное имя как в источнике (strip по краям)
+        authors.append(Author(full_name=raw_author.strip()))
 
     genres = (bm["subject"] or []) if bm["subject"] else []
 
-    description: Optional[str] = bm["description"] or None
+    annotation: str = bm["description"] or ""
 
     docdate: str = ""
     mod_date = bm["modificationDate"]
@@ -261,8 +241,7 @@ def parse_mobi(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
         title=title,
         authors=authors,
         genres=genres,
-        language="",
-        description=description,
+        annotation=annotation,
         docdate=docdate,
     )
 

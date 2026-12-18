@@ -1,22 +1,31 @@
 """
 Data Transfer Objects для метаданных электронных книг.
+
+Единый DTO слоя форматов (REQ-UM-01): Django-free, неизменяемый контракт.
+Файловые поля (путь/имя/расширение/размер) в DTO не входят — FileSpec
+(book-writer-service REQ-BW-01). Обложка — отдельный механизм
+(extract_cover_memory), не DTO (D-UM-5).
 """
 
-from dataclasses import dataclass, field
-from datetime import date
-from typing import Optional
+from dataclasses import dataclass
+from typing import Sequence
 
 
-@dataclass
+@dataclass(frozen=True)
 class Author:
-    """Информация об авторе книги."""
+    """Автор книги. Структурированные данные + полная строка.
 
+    sortkey ОТСУТСТВУЕТ — канон только в BookWriter (ADR-016, ADR-017, REQ-UM-01).
+    """
+
+    full_name: str  # всегда заполнен (из структуры или как в источнике)
     first_name: str = ""
+    middle_name: str = ""
     last_name: str = ""
-    middle_name: Optional[str] = None
+    initials: str = ""
 
 
-@dataclass
+@dataclass(frozen=True)
 class Series:
     """Информация о серии книги."""
 
@@ -24,25 +33,19 @@ class Series:
     series_no: int = 0
 
 
-@dataclass
-class Cover:
-    """Информация об обложке."""
-
-    type: str = ""
-    image: str = ""
-
-
-@dataclass
+@dataclass(frozen=True)
 class BookMetadata:
-    """Метаданные книги."""
+    """Метаданные книги — единый DTO слоя форматов (Django-free).
 
-    title: str
-    authors: list[Author]
-    series: Optional[Series] = None
-    genres: list[str] = field(default_factory=list)
-    language: str = ""
-    description: Optional[str] = None
-    publication_date: Optional[date] = None
+    Файловые поля НЕ входят в DTO (REQ-UM-01): путь/имя/расширение/размер —
+    в FileSpec (book-writer-service REQ-BW-01). Обложка — отдельный механизм
+    (extract_cover_memory), не DTO (D-UM-5).
+    """
+
+    title: str = ""
+    authors: Sequence[Author] = ()
+    genres: Sequence[str] = ()
+    series: Sequence[Series] = ()
+    annotation: str = ""
     docdate: str = ""
-    file_size: int = 0
-    file_format: str = ""
+    lang: str = ""

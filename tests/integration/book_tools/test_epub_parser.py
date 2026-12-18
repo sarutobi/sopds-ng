@@ -3,6 +3,7 @@ import os
 # from tests.conftest import epub_book_from_fs
 import pytest
 
+from book_tools.dto import Author
 from book_tools.format.epub import EPub
 from book_tools.format.parsers import EbookMetaParser, EpubParser
 from tests.helpers import read_file_as_iobytes
@@ -49,7 +50,7 @@ class TestEpubParserValues(object):
     def test_authors(self, parsed_epub) -> None:
         """Тест извлечения авторов"""
         expected = [
-            "Александр  Мирер",
+            Author(full_name="Александр  Мирер"),
         ]
         assert parsed_epub.authors == expected
 
