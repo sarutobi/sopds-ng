@@ -3,6 +3,7 @@ import os
 from io import BytesIO
 
 from book_tools.dto import BookMetadata
+from book_tools.format.cover import extract_cover_for as extract_cover_for
 from book_tools.format.mimetype import Mimetype as Mimetype
 from book_tools.format.util import list_zip_file_infos as list_zip_file_infos
 from book_tools.mime_detector import detect_mime_service as detect_mime_service

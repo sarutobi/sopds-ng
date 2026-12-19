@@ -15,9 +15,8 @@ from django.http import (
 )
 from PIL import Image
 
-from book_tools.format import create_bookfile
+from book_tools.format import extract_cover_for
 from book_tools.format.mimetype import Mimetype
-from book_tools.format.parsers import FB2
 from opds_catalog import constants, utils
 from opds_catalog.config import catalog_config
 from opds_catalog.decorators import sopds_auth_validate
@@ -115,18 +114,13 @@ def Cover(
 
     try:
         logger.info(f"Extract cover for book in {book.format} format")
-        if book.format == "fb2":
-            content = getFileData(book)
-            assert content is not None
-            parser = FB2(content)
-            image = parser.extract_cover()
-        else:
-            logger.info("Extract cover from non-fb2 book")
-            book_data = create_bookfile(getFileData(book), book.filename)
-            image = book_data.extract_cover_memory()
+        content = getFileData(book)
+        assert content is not None
+        image = extract_cover_for(
+            content, book.filename, Mimetype.mime_by_format(book.format)
+        )
     except Exception as e:
         logger.error(f"Error while extract cover from {book.title}: {e}")
-        book_data = None
         image = None
 
     if image:
