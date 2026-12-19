@@ -2,7 +2,7 @@ import logging
 import os
 from io import BytesIO
 
-from book_tools.format.bookfile import BookFile
+from book_tools.dto import BookMetadata
 from book_tools.format.mimetype import Mimetype as Mimetype
 from book_tools.format.util import list_zip_file_infos as list_zip_file_infos
 from book_tools.mime_detector import detect_mime_service as detect_mime_service
@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 MAX_BOOK_SIZE = 100 * 1024 * 1024  # 100 MB
 
 
-def create_bookfile(path, original_filename=None) -> BookFile:
+def create_bookfile(path, original_filename=None) -> BookMetadata:
     """Извлечение метаданных электронной книги.
 
     Args:
@@ -22,7 +22,7 @@ def create_bookfile(path, original_filename=None) -> BookFile:
         original_filename: Имя файла (обязательно если path — file-like).
 
     Returns:
-        BookFile: извлеченные метаданные книги.
+        BookMetadata: извлеченные метаданные книги.
     """
     if isinstance(path, str):
         # If path is a string, open fd and pass raw (без BytesIO)

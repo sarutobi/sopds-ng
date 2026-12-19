@@ -283,7 +283,7 @@ register_parser(Mimetype.DJVU, parse_dummy)
 # ---------------------------------------------------------------------------
 
 
-def create_bookfile_service(data: BytesIO, original_filename: str) -> BookFile:
+def create_bookfile_service(data: BytesIO, original_filename: str) -> BookMetadata:
     """Извлечение метаданных электронной книги через parser registry.
 
     Args:
@@ -291,7 +291,7 @@ def create_bookfile_service(data: BytesIO, original_filename: str) -> BookFile:
         original_filename(str): Имя файла
 
     Returns:
-        BookFile: извлеченные метаданные книги
+        BookMetadata: извлеченные метаданные книги
 
     Raises:
         UnsupportedFileType — если для MIME-типа нет зарегистрированного парсера
@@ -373,6 +373,4 @@ def create_bookfile_service(data: BytesIO, original_filename: str) -> BookFile:
         raise UnsupportedFileType(content_mimetype, original_filename) from e
 
     metadata = parser_fn(content_data, original_filename)
-    return book_metadata_to_bookfile(
-        metadata, data, original_filename, content_mimetype
-    )
+    return metadata

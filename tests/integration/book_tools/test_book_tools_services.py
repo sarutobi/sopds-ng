@@ -20,9 +20,9 @@ def test_fb2_metadata_service_returns_the_same(fb2_book_from_fs) -> None:
     expected = FB2(fb2_book_from_fs)
     # Сравниваем ключевые поля метаданных, а не объектное тождество
     assert actual.title == expected.title
-    assert actual.language_code == expected.language_code
+    assert actual.lang == expected.language_code
     assert actual.docdate == expected.docdate
-    assert actual.tags == expected.tags
+    assert actual.genres == expected.tags
 
 
 def test_fb2_metadata_service_returns_the_same_zipped(

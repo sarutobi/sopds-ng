@@ -2,39 +2,35 @@
 
 from typing import Any
 
-from django.utils.translation import gettext as _
-
 from book_tools.format.util import strip_symbols
 from opds_catalog.services.dto import AuthorMetadata, BookMetadata, SeriesMetadata
 
 
 def to_book_metadata_raw(book_data: Any, filename: str) -> BookMetadata:
     """
-    Преобразует данные из create_bookfile (BookData) в унифицированный BookMetadata.
+    Преобразует данные из create_bookfile (BookMetadata DTO) в унифицированный BookMetadata.
     """
     # Title
     title = book_data.title.strip(strip_symbols) if book_data.title else filename
 
-    # Annotation
-    annotation = book_data.description or ""
-    if isinstance(annotation, bytes):
-        annotation = annotation.decode("utf8", errors="replace")
+    # Annotation (DTO: annotation вместо description)
+    annotation = book_data.annotation or ""
     annotation = annotation.strip(strip_symbols)
 
-    # Language
-    lang = (
-        book_data.language_code.strip(strip_symbols) if book_data.language_code else ""
-    )
+    # Language (DTO: lang вместо language_code)
+    lang = book_data.lang.strip(strip_symbols) if book_data.lang else ""
 
     # Date
     docdate = book_data.docdate or ""
 
-    # Авторы: оставляем чистое сырое имя; перестановку фамилии и регистр
+    # Авторы: DTO содержит Sequence[Author] с full_name
+    # Оставляем чистое сырое имя; перестановку фамилии и регистр
     # применяет единая BookWriter._normalize_string (не здесь — дедупликация только).
     normalized_authors = []
     seen_authors = set()
-    for a in book_data.authors:
-        author_name = a.get("name", _("Unknown author")).strip(strip_symbols)
+    for author in book_data.authors:
+        # DTO: Author.full_name вместо dict["name"]
+        author_name = author.full_name.strip(strip_symbols) if author.full_name else ""
         if not author_name:
             continue
 
@@ -42,20 +38,17 @@ def to_book_metadata_raw(book_data: Any, filename: str) -> BookMetadata:
             normalized_authors.append(AuthorMetadata(full_name=author_name))
             seen_authors.add(author_name)
 
-    # Genres normalization
+    # Genres normalization (DTO: genres вместо tags)
     normalized_genres = [
-        g.lower().strip(strip_symbols) for g in dict.fromkeys(book_data.tags) if g
+        g.lower().strip(strip_symbols) for g in dict.fromkeys(book_data.genres) if g
     ]
 
-    # Series normalization
+    # Series normalization (DTO: Sequence[Series] вместо dict)
     series_meta = []
-    if book_data.series_info:
-        series_title = book_data.series_info.get("title")
+    for s in book_data.series:
+        series_title = s.name.strip() if s.name else ""
         if series_title:
-            series_title = series_title.strip()
-            s_no = book_data.series_info.get("index") or "0"
-            series_no = int(s_no) if str(s_no).isdigit() else 0
-            series_meta.append(SeriesMetadata(name=series_title, series_no=series_no))
+            series_meta.append(SeriesMetadata(name=series_title, series_no=s.series_no))
 
     return BookMetadata(
         title=title,
