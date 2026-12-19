@@ -6,7 +6,7 @@ import zipfile
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from io import BytesIO
-from typing import Any, Sequence
+from typing import Any, Sequence, cast
 
 from lxml import etree
 from lxml.etree import _Element
@@ -226,14 +226,25 @@ class FB2(EbookMetaParser):
             self._namespaces["l"] = FB2Namespace.XLINK
 
         # Метаданные
-        title_node = root.xpath(
-            ".//fb:description/fb:title-info/fb:book-title", namespaces=self._namespaces
+        # lxml-stubs типизирует xpath() как широкий union (_XPathObject: узлы,
+        # строки, числа, bool — динамика lxml); выражения ниже возвращают
+        # node-set, сужаем тип через cast (идиома lxml-stubs).
+        title_node = cast(
+            "list[_Element]",
+            root.xpath(
+                ".//fb:description/fb:title-info/fb:book-title",
+                namespaces=self._namespaces,
+            ),
         )
         if title_node:
             self._metadata_cache["title"] = (title_node[0].text or "").strip()
 
-        authors_nodes = root.xpath(
-            ".//fb:description/fb:title-info/fb:author", namespaces=self._namespaces
+        authors_nodes = cast(
+            "list[_Element]",
+            root.xpath(
+                ".//fb:description/fb:title-info/fb:author",
+                namespaces=self._namespaces,
+            ),
         )
         authors = []
         seen_authors: set[tuple[str, str, str, str]] = set()
