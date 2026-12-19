@@ -1,9 +1,13 @@
 """Characterization-тест пути raw_scan.
 
 Фиксирует текущее поведение системы при обработке файлов напрямую (raw_scan).
+Baseline — фиксированный артефакт: при его отсутствии тест ПАДАЕТ
+с явным сообщением и инструкцией по явной регенерации.
+Пересоздание baseline в дефолтном прогоне ЗАПРЕЩЕНО.
 """
 
 import json
+import os
 import zipfile
 from pathlib import Path
 
@@ -13,6 +17,11 @@ from opds_catalog.config import catalog_config
 from opds_catalog.sopdscan import opdsScanner
 from tests.book_tools.format.helpers import fb2_book_fabric
 from tests.fixtures.fixture_scanner_data import scanner_boundary_cases
+
+
+def _update_baseline_requested() -> bool:
+    """Проверяет флаг явной регенерации baseline (переменная окружения)."""
+    return os.environ.get("UPDATE_RAWSCAN_BASELINE") == "1"
 
 
 @pytest.mark.django_db
@@ -62,6 +71,7 @@ def test_characterize_rawscan_baseline(
 
     # 3. Снимок состояния
     from tests.integration.opds_catalog.snapshot import (
+        canonicalize_snapshot,
         save_snapshot,
         take_full_snapshot,
     )
@@ -79,16 +89,30 @@ def test_characterize_rawscan_baseline(
         "tests/integration/opds_catalog/snapshots/rawscan_baseline.json"
     )
 
+    # Фиксированный baseline: при отсутствии — ПАДАЕМ, не skip и не recreate.
     if not snapshot_path.exists():
+        pytest.fail(
+            f"Baseline snapshot отсутствует: {snapshot_path}\n"
+            "Для явной регенерации запустите: just regenerate-baseline\n"
+            "Дефолтный тест НИКОГДА не пересоздаёт baseline."
+        )
+
+    # Явная регенерация (только по флагу UPDATE_RAWSCAN_BASELINE=1;
+    # проверяется ДО сравнения с baseline, чтобы регенерация не требовала
+    # совпадения со старым состоянием)
+    if _update_baseline_requested():
         save_snapshot(snapshot_path, snapshot)
         pytest.skip(
-            f"Baseline snapshot created at {snapshot_path}. Please review it and run again."
+            f"Baseline regenerated at {snapshot_path}. Review the diff and commit it."
         )
 
     with open(snapshot_path, "r", encoding="utf-8") as f:
         expected = json.load(f)
 
-    assert snapshot == expected, "Current state differs from baseline"
+    # Сравнение: order-insensitive (канон-мультимножества записей)
+    canonical_actual = canonicalize_snapshot(snapshot)
+    canonical_expected = canonicalize_snapshot(expected)
+    assert canonical_actual == canonical_expected, "Current state differs from baseline"
 
 
 @pytest.mark.django_db

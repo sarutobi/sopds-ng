@@ -14,7 +14,6 @@ from opds_catalog.constants import CAT_INP, CAT_INPX, CAT_NORMAL, CAT_ZIP
 from opds_catalog.services import scanner
 from opds_catalog.services.book_writer import BookWriter, FileSpec
 from opds_catalog.services.inpx_adapter import to_book_metadata
-from opds_catalog.services.raw_adapter import to_book_metadata_raw
 from opds_catalog.utils import safe_log_str
 
 
@@ -130,6 +129,9 @@ class opdsScanner:
         for full_path, dirs, files in os.walk(
             catalog_config.ROOT_LIB, followlinks=True
         ):
+            # Сортировка для детерминированного порядка обхода (Task B/C)
+            dirs.sort()
+            files.sort()
             # Если разрешена обработка inpx, то при нахождении inpx обрабатываем его и прекращаем обработку текущего каталога
             if catalog_config.INPX_ENABLED:
                 inpx_files = [
@@ -358,12 +360,10 @@ class opdsScanner:
                     self.bad_books += 1
 
                 if book_data:
-                    # Преобразуем BookData в унифицированный BookMetadata через адаптер
-                    meta = to_book_metadata_raw(book_data, name)
-
-                    # Сохраняем книгу и обновляем статистику
+                    # Прямая передача DTO из create_bookfile в BookWriter.save_book
+                    # (шов D-UM-1: убран raw_adapter, Task 5.2c)
                     self._save_book_with_stats(
-                        meta,
+                        book_data,
                         file_spec=file_spec,
                         cat=cat,
                         cat_type=archive if archive != 0 else CAT_NORMAL,
