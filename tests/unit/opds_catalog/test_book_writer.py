@@ -2,9 +2,11 @@
 
 import pytest
 
+from book_tools.dto import Author as AuthorDTO
+from book_tools.dto import BookMetadata
+from book_tools.dto import Series as SeriesDTO
 from opds_catalog.models import Author, Book, Catalog, Genre, Series
 from opds_catalog.services.book_writer import BookWriter, FileSpec
-from opds_catalog.services.dto import AuthorMetadata, BookMetadata, SeriesMetadata
 
 
 @pytest.mark.django_db
@@ -14,9 +16,9 @@ def test_book_writer_basic_save(db):
 
     meta = BookMetadata(
         title="Test Book",
-        authors=[AuthorMetadata(full_name="Author 1")],
+        authors=[AuthorDTO(full_name="Author 1")],
         genres=["Genre 1"],
-        series=[SeriesMetadata(name="Series 1")],
+        series=[SeriesDTO(name="Series 1")],
     )
 
     file_spec = FileSpec(
@@ -48,9 +50,9 @@ def test_book_writer_idempotency(db):
 
     meta = BookMetadata(
         title="Test Book",
-        authors=[AuthorMetadata(full_name="Author 1")],
+        authors=[AuthorDTO(full_name="Author 1")],
         genres=["Genre 1"],
-        series=[SeriesMetadata(name="Series 1")],
+        series=[SeriesDTO(name="Series 1")],
     )
 
     file_spec = FileSpec(

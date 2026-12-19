@@ -7,9 +7,11 @@ import pytest
 from django.conf import settings
 from django.db import connection
 
+from book_tools.dto import Author as AuthorDTO
+from book_tools.dto import BookMetadata
+from book_tools.dto import Series as SeriesDTO
 from opds_catalog.models import Author, Book, Catalog, Genre, Series
 from opds_catalog.services.book_writer import BookWriter, FileSpec
-from opds_catalog.services.dto import AuthorMetadata, BookMetadata, SeriesMetadata
 from opds_catalog.services.snapshot import DbSnapshotSource
 
 
@@ -54,9 +56,9 @@ def test_warmup_reduces_queries(db):
 
     meta = BookMetadata(
         title="Test Book",
-        authors=[AuthorMetadata(full_name="Author 1")],
+        authors=[AuthorDTO(full_name="Author 1")],
         genres=["Genre 1"],
-        series=[SeriesMetadata(name="Series 1")],
+        series=[SeriesDTO(name="Series 1")],
     )
     file_spec = FileSpec(
         path="/lib", filename="b.fb2", rel_path="b.fb2", extension="fb2", file_size=100

@@ -1,9 +1,9 @@
 import pytest
 from django.db import DataError, IntegrityError
 
+from book_tools.dto import BookMetadata
 from opds_catalog.models import SIZE_BOOK_TITLE, Book, Catalog
 from opds_catalog.services.book_writer import BookWriter, FileSpec
-from opds_catalog.services.dto import BookMetadata
 
 
 @pytest.mark.django_db

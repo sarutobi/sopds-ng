@@ -13,7 +13,6 @@ from .exceptions import (
     UnsupportedFileType,
     UnsupportedFormatError,
 )
-from .format.bookfile import BookFile
 from .format.epub import EPub as EPubOld
 from .format.mimetype import Mimetype
 from .format.parsers import FB2, split_author_name
@@ -50,56 +49,6 @@ def get_parser(mimetype: str) -> Callable[[BinaryIO, str], BookMetadata]:
     if parser is None:
         raise UnsupportedFormatError(f"No parser registered for {mimetype}")
     return parser
-
-
-# ---------------------------------------------------------------------------
-# BookMetadata -> BookFile converter
-# ---------------------------------------------------------------------------
-
-
-def book_metadata_to_bookfile(
-    meta: BookMetadata,
-    file: BinaryIO,
-    original_filename: str,
-    mimetype: str,
-) -> BookFile:
-    """Convert a BookMetadata DTO to the legacy BookFile container.
-
-    This ensures backwards compatibility for callers that still use
-    BookFile attributes directly.
-    """
-    book_file = BookFile(file, original_filename, mimetype)
-
-    book_file.__set_title__(meta.title)
-
-    for author in meta.authors:
-        name = author.full_name.strip()
-        if not name:
-            continue
-        sortkey = author.last_name or name.split()[-1]
-        book_file.__add_author__(name, sortkey)
-
-    for genre in meta.genres:
-        book_file.__add_tag__(genre)
-
-    if meta.series:
-        first_series = meta.series[0]
-        if first_series.name:
-            book_file.series_info = {
-                "title": first_series.name,
-                "index": str(first_series.series_no),
-            }
-
-    if meta.lang:
-        book_file.language_code = meta.lang
-
-    if meta.annotation:
-        book_file.description = meta.annotation
-
-    if meta.docdate:
-        book_file.__set_docdate__(meta.docdate)
-
-    return book_file
 
 
 # ---------------------------------------------------------------------------

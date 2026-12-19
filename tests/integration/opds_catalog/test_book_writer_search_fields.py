@@ -10,11 +10,13 @@
 
 import pytest
 
+from book_tools.dto import Author as AuthorDTO
+from book_tools.dto import BookMetadata
+from book_tools.dto import Series as SeriesDTO
 from opds_catalog.models import Author, Book, Catalog, Series
 from opds_catalog.services import SearchType
 from opds_catalog.services.authors_services import search_authors
 from opds_catalog.services.book_writer import BookWriter, FileSpec
-from opds_catalog.services.dto import AuthorMetadata, BookMetadata, SeriesMetadata
 from opds_catalog.services.series_services import search_series
 
 
@@ -46,7 +48,7 @@ def test_save_book_author_fields(catalog, writer):
     """``save_book`` с автором: full_name — чистое, search_full_name — канон."""
     meta = BookMetadata(
         title="Тест",
-        authors=[AuthorMetadata(full_name="Иван Иванов")],
+        authors=[AuthorDTO(full_name="Иван Иванов")],
     )
     writer.save_book(meta, file=_file_spec("a1.fb2"), catalog=catalog, cat_type=0)
 
@@ -60,7 +62,7 @@ def test_save_book_series_upper(catalog, writer):
     """``save_book`` с серией: search_ser хранится в UPPER."""
     meta = BookMetadata(
         title="Тест",
-        series=[SeriesMetadata(name="My Series!", series_no=1)],
+        series=[SeriesDTO(name="My Series!", series_no=1)],
     )
     writer.save_book(meta, file=_file_spec("s1.fb2"), catalog=catalog, cat_type=0)
 
@@ -76,13 +78,13 @@ def test_no_duplicate_author_same_name_variants(catalog, writer):
     lookup по ``search_full_name`` не создаёт дубля.
     """
     writer.save_book(
-        BookMetadata(title="К1", authors=[AuthorMetadata(full_name="Иван Иванов")]),
+        BookMetadata(title="К1", authors=[AuthorDTO(full_name="Иван Иванов")]),
         file=_file_spec("d1.fb2"),
         catalog=catalog,
         cat_type=0,
     )
     writer.save_book(
-        BookMetadata(title="К2", authors=[AuthorMetadata(full_name="Иванов, Иван")]),
+        BookMetadata(title="К2", authors=[AuthorDTO(full_name="Иванов, Иван")]),
         file=_file_spec("d2.fb2"),
         catalog=catalog,
         cat_type=0,
@@ -99,7 +101,7 @@ def test_no_duplicate_author_same_name_variants(catalog, writer):
 def test_search_authors_finds_saved(catalog, writer):
     """Поиск ``search_authors`` находит сохранённого автора (все режимы)."""
     writer.save_book(
-        BookMetadata(title="Т", authors=[AuthorMetadata(full_name="Иван Иванов")]),
+        BookMetadata(title="Т", authors=[AuthorDTO(full_name="Иван Иванов")]),
         file=_file_spec("srch_a.fb2"),
         catalog=catalog,
         cat_type=0,
@@ -120,9 +122,7 @@ def test_search_authors_finds_saved(catalog, writer):
 def test_search_series_finds_saved(catalog, writer):
     """Поиск ``search_series`` находит сохранённую серию (все режимы)."""
     writer.save_book(
-        BookMetadata(
-            title="Т", series=[SeriesMetadata(name="My Series!", series_no=1)]
-        ),
+        BookMetadata(title="Т", series=[SeriesDTO(name="My Series!", series_no=1)]),
         file=_file_spec("srch_s.fb2"),
         catalog=catalog,
         cat_type=0,

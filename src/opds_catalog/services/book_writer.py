@@ -169,8 +169,7 @@ class BookWriter:
             middle_name = author_meta.middle_name
             initials = author_meta.initials
         else:
-            # Legacy-совместимость: opds_catalog.services.dto.AuthorMetadata
-            # (имеет только full_name/sortkey; до шага 3, REQ-UM-06)
+            # Legacy-совместимость: объект только с full_name (без структурных полей)
             full_name = author_meta.full_name
             last_name = ""
             first_name = ""

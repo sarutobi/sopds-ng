@@ -361,7 +361,6 @@ class opdsScanner:
 
                 if book_data:
                     # Прямая передача DTO из create_bookfile в BookWriter.save_book
-                    # (шов D-UM-1: убран raw_adapter, Task 5.2c)
                     self._save_book_with_stats(
                         book_data,
                         file_spec=file_spec,

@@ -22,7 +22,7 @@ class TestSecuritySEC04:
 
         # Создаем книгу через BookWriter, чтобы она была правильно инициализирована
         writer = BookWriter()
-        from opds_catalog.services.dto import BookMetadata
+        from book_tools.dto import BookMetadata
 
         meta = BookMetadata(
             title="Existing Book",
