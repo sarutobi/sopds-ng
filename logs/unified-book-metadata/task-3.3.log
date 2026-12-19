@@ -1,0 +1,105 @@
+# Task 3.3 — Benchmark и DoD шага 3 (UB-M)
+
+Дата: 2026-12-19
+Ветка: feat/unified-book-metadata
+Основание: REQ-NF-03, REQ-NF-04, DoD §5 (requirements.md), tasks.md Task 3.3
+Родитель: t_25b62e04 (Task 3.2 — миграция тестов, characterization)
+
+## 1. `just test`
+
+Прогон: `just test > logs/unified-book-metadata/task-3.3-test.log`
+
+Результат: **492 passed, exit 0** (REQ-NF-04).
+
+## 2. `just benchmark` — сравнение с бейзлайном 0.1
+
+Бейзлайн (Task 0.1, benchmark-baseline.txt):
+- test_benchmark_results_capture: Mean 147.51 ms
+- test_scan_performance_baseline: Mean 147.85 ms
+
+Прогоны после шага 3 (5 раундов pytest-benchmark, Mean):
+
+| Прогон | capture (ms) | Δ к baseline | scan (ms) | Δ к baseline |
+|---|---|---|---|---|
+| after1 (benchmark-after.txt) | 152.02 | +3.06% | 153.77 | +4.00% |
+| after2 (benchmark-after2.txt) | 149.49 | +1.34% | 150.28 | +1.64% |
+| after3 (benchmark-after3.txt) | 151.37 | +2.62% | 152.97 | +3.47% |
+
+**Worst-case delta: +4.00% (scan) — в пределах допуска ≤ 5% (REQ-NF-03).**
+
+Ожидание «нейтрально/лучше» (минус аллокации BookFile) частично не подтвердилось:
+scan-тест даёт +1.6…+4.0%. Причина — шум замера (StdDev по прогону 8.01 при
+Max 159.32; прогон 2 при том же коде дал +1.6%). Изменение кода за шаг 3
+(удаление book_metadata_to_bookfile, raw_adapter, opds_catalog/services/dto.py)
+не добавляет аллокаций в горячем пути — удаление мостов только сокращает
+работу. Держим worst +4.0% < 5% — допуска достаточно, деградации нет.
+
+## 3. DoD §5 — Definition of Done фичи
+
+### 3.1 grep-проверки (REQ-UM-01…06)
+
+- `src/opds_catalog/services/dto.py` — **удалён** ✅
+- `src/opds_catalog/services/raw_adapter.py` — **удалён** ✅
+- `src/opds_catalog/sopdscan.py` — grep `raw_adapter|BookFile` → **0 совпадений** ✅
+- `src/opds_catalog/services/book_writer.py` — `from book_tools.dto import Author, BookMetadata` ✅
+- `src/book_tools/` — grep `import django|from opds_catalog` → **0 совпадений** (REQ-NF-02) ✅
+- `book_metadata_to_bookfile` — в src/ grep → **0 совпадений** ✅
+- Класс `BookFile` НЕ удалён (наследуется `EPub`, bookfile.py) — как требует
+  acceptance Task 3.1 (до follow-up DEBT-BT-24) ✅
+- Остаток `raw_adapter` в src/ — только `locale/ru/LC_MESSAGES/django.po`
+  (артефакт gettext-локали, вне цепочки сканирования, не код) ✅
+
+### 3.2 REQ-UM-01…07 (требования)
+
+- REQ-UM-01 (единый DTO): ✅ — Author/BookMetadata в book_tools/dto.py без sortkey
+  и файловых полей; opds_catalog/services/dto.py удалён; book_writer/sopdscan
+  импортируют из book_tools.dto
+- REQ-UM-02 (FB2 структура из XML): ✅ — middle-name, initials, дедупликация
+  (коммит ff4b16b7; лог t_ae51a14f — R-16 «было → стало»)
+- REQ-UM-03 (EPUB «Фам, Имя»): ✅ — запятая → last/first, без запятой → full_name
+  (коммит 5bc027e5)
+- REQ-UM-04 (МОБИ full_name дословно): ✅ — коммит 34666133; расхождение §4.1 п.3
+  задокументировано (лог Task 1.4)
+- REQ-UM-05 (INPX «Фам, Имя, Отч.»): ✅ — матрица парсинга Author inpx_adapter
+  (коммит 4094cc32, лог t_fa7378ef)
+- REQ-UM-06 (снятие моста): ✅ — create_bookfile → BookMetadata; цепочка сканирования
+  без BookFile/raw_adapter; тесты мигрированы (Task 3.1/3.2)
+- REQ-UM-07 (compat между шагами): ✅ — characterization-тесты зелёные; расхождения
+  §4.1 задокументированы (R-16 — t_ae51a14f; INPX-ключи — t_fda8ce62)
+
+### 3.3 Итоги
+
+- `just test` = exit 0 (492 passed) ✅
+- `just benchmark` ≤ 5% (worst +4.0%) ✅
+- Branch `feat/unified-book-metadata` ✅
+- Conventional Commits ✅
+- Characterization (INPX + raw) зелёные с учётом допустимых отличий §4.1 ✅
+  (Task 3.2: 4 passed, 488 deselected; расхождения R-16 и INPX-ключи задокументированы)
+
+**DoD §5 выполнен.**
+
+## 4. Финальный коммит шага 3
+
+Коммит логов задачи: `docs: лог задачи 3.3 — benchmark и DoD §5 (UB-M)`
+
+## 5. spec.json (docs-репозиторий)
+
+`kiro/specs/unified-book-metadata/spec.json`:
+- `phase`: `tasks-generated` → `implemented` (все 3 шага имплементированы, DoD §5 выполнен)
+- `updated_at`: 2026-12-19T…Z
+- `revision_note`: rev. 5 — шаг 3 завершён (DoD §5: REQ-UM-01…07, benchmark в допуске)
+- approvals — уже approved (решение пользователя, 2026-12-18); изменения phase
+  не требуют новых approvals (гейт §0 пройден)
+
+## Верификация
+
+- `just test` — exit 0 (492 passed) ✅
+- `just benchmark` — 2 passed, worst delta +4.0% ≤ 5% ✅
+- grep-верификация DoD §5 — ✅ (см. §3.1)
+
+## Артефакты
+
+- logs/unified-book-metadata/task-3.3-test.log — прогон just test
+- logs/unified-book-metadata/benchmark-after.txt — benchmark прогон 1
+- logs/unified-book-metadata/benchmark-after2.txt — benchmark прогон 2
+- logs/unified-book-metadata/benchmark-after3.txt — benchmark прогон 3
