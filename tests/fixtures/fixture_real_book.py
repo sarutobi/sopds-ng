@@ -75,6 +75,30 @@ def obsolete_fb2_zip() -> str:
 
 
 @pytest.fixture(scope="session")
+def encrypted_epub() -> str:
+    """Имя файла зашифрованного EPUB.
+
+    Фикстура ``tests/fixtures/data/encrypted.epub`` — минимальный EPUB с
+    ``META-INF/encryption.xml`` (AES-128-CBC по EPUB-spec), контент записей
+    зашифрован известным паролем ``testpass`` (PBKDF2-HMAC-SHA1, 2048 итераций,
+    PKCS#7). Используется probe-тестом DEBT-BT-25 для проверки чтения
+    зашифрованных книг через EpubParser.
+
+    Лежит в ``tests/fixtures/data`` (не в ``tests/data``), чтобы не попадать в
+    каталог, который сканируют интеграционные тесты ``opds_catalog``.
+
+    :scope: session
+    :returns: абсолютный путь к файлу
+    :rtype: str
+    """
+    import os
+
+    return os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "data", "encrypted.epub"
+    )
+
+
+@pytest.fixture(scope="session")
 def get_file_content(test_rootlib) -> Callable:
     """Возвращает функцию, считывающую файл из файловой системы.
 

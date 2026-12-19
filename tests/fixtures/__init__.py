@@ -41,6 +41,7 @@ from .fixture_models import (
 from .fixture_opds_feeds import opds_1_2
 from .fixture_real_book import (
     book_from_fs,
+    encrypted_epub,
     epub_book,
     fb2_book_from_fs,
     get_file_content,
