@@ -460,8 +460,8 @@ class EpubParser(EbookMetaParser):
 
         XPath ``dc:creator[@role="aut"]`` с фолбэком на все ``dc:creator``
         сохраняется. Текст creator нормализуется через ``normalize_string``
-        (схлопывание последовательных пробелов и strip — как в legacy
-        ``BookFile.__add_author__``) ПЕРЕД ``split_author_name``; пустые
+        (схлопывание последовательных пробелов и strip — legacy-поведение) ПЕРЕД
+        ``split_author_name``; пустые
         строки и точные дубликаты full_name исключаются, порядок как в источнике.
         """
         creators = self._xpath(

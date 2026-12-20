@@ -33,7 +33,7 @@ class TestEpubParserValues(object):
         """Тест извлечения авторов.
 
         EpubParser.authors нормализует текст creator через normalize_string
-        (схлопывание повторных пробелов, как legacy __add_author__):
+        (схлопывание повторных пробелов, как legacy-нормализация авторов):
         «Александр  Мирер» → «Александр Мирер» (одинарный пробел).
         """
         expected = [
