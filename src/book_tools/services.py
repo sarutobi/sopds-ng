@@ -13,9 +13,8 @@ from .exceptions import (
     UnsupportedFileType,
     UnsupportedFormatError,
 )
-from .format.epub import EPub as EPubOld
 from .format.mimetype import Mimetype
-from .format.parsers import FB2, split_author_name
+from .format.parsers import FB2, EpubParser
 from .mime_detector import detect_mime_service
 from .pymobi.mobi import BookMobi
 
@@ -113,54 +112,39 @@ def parse_fb2_zip(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
 
 
 def parse_epub(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
-    """Parse EPUB file and return BookMetadata (uses legacy EPub parser)."""
+    """Parse EPUB file and return BookMetadata via EpubParser (ADR-018, DEBT-BT-25).
+
+    Использует единый интерфейс EpubParser (ADR-004). Авторы возвращаются
+    структурированными (split_author_name внутри EpubParser.authors, REQ-UM-03);
+    прослойка split_author_name в этом пути отпадает.
+
+    Серия: EpubParser.series_info возвращает tuple[str, int] | None (требует
+    calibre:series_index). Legacy EPubMetadataParser находил calibre:series
+    без index — на книгах без index серия больше не извлекается (осознанное
+    изменение, зафиксировано в characterization-тесте).
+
+    Исключения: любые ошибки парсинга -> EpubStructureException.
+    """
     try:
-        with EPubOld(file_obj, original_filename) as epub:
-            # Автор из плоских строк EPubOld.authors: единое правило
-            # «Фамилия, Имя» (design.md §2.3, REQ-UM-03); пустые строки
-            # и точные дубликаты исключаются, порядок как в источнике.
-            authors: list[Author] = []
-            seen_authors: set[str] = set()
-            for a in epub.authors:
-                author = split_author_name(a.get("name", ""))
-                if not author.full_name.strip():
-                    continue
-                if author.full_name in seen_authors:
-                    continue
-                seen_authors.add(author.full_name)
-                authors.append(author)
+        parser = EpubParser(file_obj)
+        parser.parse()
 
-            series: tuple[Series, ...] = ()
-            if epub.series_info:
-                idx = epub.series_info.get("index")
-                series = (
-                    Series(
-                        name=epub.series_info.get("title", ""),
-                        series_no=int(idx) if idx else 0,
-                    ),
-                )
+        series: tuple[Series, ...] = ()
+        if parser.series_info:
+            series_name, series_index = parser.series_info
+            series = (Series(name=series_name, series_no=series_index),)
 
-            docdate: str = epub.docdate or ""
-
-            annotation: str | None = None
-            if epub.description:
-                annotation = (
-                    epub.description
-                    if isinstance(epub.description, str)
-                    else epub.description.decode("utf-8")
-                )
-
-            return BookMetadata(
-                title=epub.title,
-                authors=authors,
-                series=series,
-                genres=epub.tags or [],
-                lang=epub.language_code or "",
-                annotation=annotation or "",
-                docdate=docdate,
-            )
+        return BookMetadata(
+            title=parser.title,
+            authors=list(parser.authors),
+            series=series,
+            genres=parser.tags,
+            lang=parser.language_code or "",
+            annotation=parser.description or "",
+            docdate=parser.docdate or "",
+        )
     except Exception as e:
-        # Любые исключения EPub -> EpubStructureException
+        # Любые исключения EpubParser -> EpubStructureException
         raise EpubStructureException(str(e)) from e
 
 

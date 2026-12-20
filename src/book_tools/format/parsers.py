@@ -448,8 +448,10 @@ class EpubParser(EbookMetaParser):
     @property
     def title(self) -> str:
         """Извлекает название книги."""
-        title = self._xpath("/opf:package/opf:metadata/dc:title")[0]
-        return title.text if title is not None else ""
+        title_nodes = self._xpath("/opf:package/opf:metadata/dc:title")
+        if not title_nodes:
+            return ""
+        return title_nodes[0].text or ""
 
     @property
     def authors(self) -> Sequence[Author]:
@@ -483,8 +485,10 @@ class EpubParser(EbookMetaParser):
     @property
     def language_code(self) -> str:
         """Извлекает язык книги."""
-        lang = self._xpath("/opf:package/opf:metadata/dc:language")[0]
-        return lang.text
+        lang_nodes = self._xpath("/opf:package/opf:metadata/dc:language")
+        if not lang_nodes:
+            return ""
+        return lang_nodes[0].text or ""
 
     @property
     def series_info(self) -> tuple[str, int] | None:
@@ -525,13 +529,17 @@ class EpubParser(EbookMetaParser):
             '/opf:package/opf:metadata/dc:date[@event="modification"] | /opf:package/opf:metadata/dc:date'
         )
         # Возвращаем первую подходящую дату или пустую строку
-        return res[0].text if res is not None else ""
+        if not res:
+            return ""
+        return res[0].text or ""
 
     @property
     def description(self) -> str:
         """Извлекает описание книги (аннотацию)."""
-        desc = self._xpath("/opf:package/opf:metadata/dc:description")[0]
-        return desc.text.strip() if desc is not None else ""
+        desc_nodes = self._xpath("/opf:package/opf:metadata/dc:description")
+        if not desc_nodes:
+            return ""
+        return desc_nodes[0].text.strip() if desc_nodes[0].text else ""
 
     def extract_cover(self) -> bytes | None:
         """Извлекает обложку книги из файла EPUB.
