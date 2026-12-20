@@ -500,7 +500,7 @@ class EpubParser(EbookMetaParser):
     def series_info(self) -> tuple[str, int] | None:
         """Извлекает информацию о серии книги из метаданных EPUB.
 
-        :return: Словарь с названием серии и номером книги в серии, либо None,
+        :return: Кортеж (название серии, номер книги в серии) либо None,
         если информация отсутствует.
         """
         series_node = self._xpath(
@@ -583,7 +583,6 @@ class EpubParser(EbookMetaParser):
                 opf_dir = os.path.dirname(self.opf_path)
                 with zipfile.ZipFile(self.file, mode="r") as zf:
                     return zf.read(os.path.join(opf_dir, href))
-                break
             except (IndexError, AttributeError):
                 continue
         return None
