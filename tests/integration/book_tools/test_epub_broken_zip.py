@@ -3,7 +3,7 @@ from io import BytesIO
 
 import pytest
 
-from book_tools.format.epub import EPub
+from book_tools.format.parsers import EpubParser
 
 
 def test_epub_broken_zip():
@@ -13,10 +13,12 @@ def test_epub_broken_zip():
         zf.writestr("mimetype", "application/epub+zip")
 
     data = buf.getvalue()
-    # Портим данные в конце файла, чтобы testzip() обнаружил ошибку CRC/структуры
+    # Портим данные в конце файла, чтобы zipfile обнаружил ошибку CRC/структуры
     broken_data = data[:-5] + b"\xff\xff\xff\xff\xff"
     broken_buf = BytesIO(broken_data)
 
-    with pytest.raises(EPub.StructureException) as excinfo:
-        EPub(broken_buf, "broken.epub")
-    assert "verification failed" in str(excinfo.value)
+    parser = EpubParser(broken_buf)
+    # Повреждённый архив: validate() не проходит, parse() падает с ValueError
+    assert parser.validate() is False
+    with pytest.raises(ValueError):
+        parser.parse()

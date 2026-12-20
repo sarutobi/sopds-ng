@@ -516,7 +516,7 @@ class EpubParser(EbookMetaParser):
                     '/opf:package/opf:metadata/opf:meta[@name="calibre:series_index"]'
                 )
                 # Серия без calibre:series_index извлекается с номером 0
-                # (как legacy EPubMetadataParser: index=None -> 0)
+                # (index=None -> 0)
                 if not index_node:
                     return series, 0
                 index: int = int(index_node[0].get("content"))

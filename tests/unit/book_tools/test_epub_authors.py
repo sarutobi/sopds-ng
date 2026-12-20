@@ -6,8 +6,7 @@
 - пустая строка → запись не создаётся
 - точные дубликаты → исключаются, порядок как в источнике
 
-Обе EPUB-реализации: parse_epub (через EPubOld) и EpubParser.authors.
-EPubOld/EPubMetadataParser не меняются (D-UM-4).
+Обе EPUB-реализации: parse_epub (через EpubParser, ADR-018) и EpubParser.authors.
 """
 
 import zipfile
@@ -224,12 +223,12 @@ class TestEpubParserAuthors:
 
 
 # ---------------------------------------------------------------------------
-# parse_epub — реализация через EPubOld (services.py)
+# parse_epub — реализация через EpubParser (services.py, ADR-018)
 # ---------------------------------------------------------------------------
 
 
 class TestParseEpubAuthors:
-    """Тесты parse_epub (через EPubOld) — единое правило design.md §2.3."""
+    """Тесты parse_epub (через EpubParser) — единое правило design.md §2.3."""
 
     def test_comma_structured(self):
         """«Фамилия, Имя» → structured Author."""
