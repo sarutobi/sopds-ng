@@ -48,9 +48,14 @@ class TestEpubParserValues(object):
         assert parsed_epub.title == expected
 
     def test_authors(self, parsed_epub) -> None:
-        """Тест извлечения авторов"""
+        """Тест извлечения авторов.
+
+        EpubParser.authors нормализует текст creator через normalize_string
+        (схлопывание повторных пробелов, как legacy __add_author__):
+        «Александр  Мирер» → «Александр Мирер» (одинарный пробел).
+        """
         expected = [
-            Author(full_name="Александр  Мирер"),
+            Author(full_name="Александр Мирер"),
         ]
         assert parsed_epub.authors == expected
 
@@ -67,8 +72,12 @@ class TestEpubParserValues(object):
         assert parsed_epub.language_code == expected
 
     def test_series_info(self, parsed_epub) -> None:
-        """Тест извлечения информации о книжной серии"""
-        expected = None
+        """Тест извлечения информации о книжной серии.
+
+        Серия без calibre:series_index извлекается с номером 0 (как legacy):
+        на mirer.epub → ("ШФ (продолжатели)", 0).
+        """
+        expected = ("ШФ (продолжатели)", 0)
         assert parsed_epub.series_info == expected
 
     def test_docdate(self, parsed_epub) -> None:

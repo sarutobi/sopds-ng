@@ -118,11 +118,6 @@ def parse_epub(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
     структурированными (split_author_name внутри EpubParser.authors, REQ-UM-03);
     прослойка split_author_name в этом пути отпадает.
 
-    Серия: EpubParser.series_info возвращает tuple[str, int] | None (требует
-    calibre:series_index). Legacy EPubMetadataParser находил calibre:series
-    без index — на книгах без index серия больше не извлекается (осознанное
-    изменение, зафиксировано в characterization-тесте).
-
     Исключения: любые ошибки парсинга -> EpubStructureException.
     """
     try:

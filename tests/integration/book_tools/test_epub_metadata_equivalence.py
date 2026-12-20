@@ -1,6 +1,6 @@
 """Characterization тест метаданных: EPub (legacy) vs EpubParser на mirer.epub.
 
-DEBT-BT-25, шаг 1.3 (ADR-018): проверка ДО переключения parse_epub на EpubParser.
+DEBT-BT-25, шаг 1.3 (ADR-018): проверка эквивалентности legacy-пути и EpubParser.
 
 Сравнивает метаданные legacy-пути (EPub/EPubOld через services.py) и EpubParser:
 - авторы (структурированный Author: dc:creator, роль aut, «Фамилия, Имя» REQ-UM-03)
@@ -10,13 +10,13 @@ DEBT-BT-25, шаг 1.3 (ADR-018): проверка ДО переключения
 - docdate
 - lang
 
-Расхождение: legacy BookFile.__add_author__ вызывает normalize_string (схлопывает
-повторные пробелы: «Александр  Мирер» → «Александр Мирер»). EpubParser.authors
-нормализацию не делает — full_name как в источнике. На mirer.epub источник —
-«Александр  Мирер» (двойной пробел). Legacy-поведение фиксируется как эталон;
-после переключения на EpubParser full_name будет как в источнике (без нормализации).
+Legacy BookFile.__add_author__ вызывает normalize_string (схлопывает повторные
+пробелы: «Александр  Мирер» → «Александр Мирер»). EpubParser.authors нормализует
+текст creator через normalize_string ПЕРЕД split_author_name (решение пользователя
+по расхождениям шага 1.3) — full_name совпадает с legacy напрямую, без обёрток.
+Серия без calibre:series_index извлекается с номером 0 (как legacy).
 
-Тест фиксирует текущее поведение legacy-пути (должен быть зелёным на legacy).
+Тест проверяет прямую эквивалентность: расхождений нет.
 """
 
 import os
@@ -45,18 +45,14 @@ def test_metadata_equivalence(epub_file):
     Legacy путь: EPub -> EPubMetadataParser -> split_author_name -> BookMetadata
     Новый путь: EpubParser -> direct properties -> BookMetadata
 
-    Расхождения (задокументированы):
-    1. Авторы: legacy BookFile.__add_author__ вызывает normalize_string — full_name
-       схлопывает повторные пробелы («Александр  Мирер» → «Александр Мирер»).
-       EpubParser.authors не нормализует — full_name как в источнике.
-    2. Серия: legacy EPubMetadataParser находит calibre:series без calibre:series_index
-       и возвращает {"title": "ШФ (продолжатели)", "index": None}. EpubParser.series_info
-       требует наличие calibre:series_index — без него возвращает None.
-       На mirer.epub index отсутствует → legacy: серия есть, EpubParser: серии нет.
+    Расхождения шага 1.3 закрыты решением пользователя:
+    1. Авторы: EpubParser.authors нормализует текст creator через normalize_string
+       ПЕРЕД split_author_name (как legacy BookFile.__add_author__) — full_name
+       «Александр Мирер» (одинарный пробел) совпадает напрямую, без обёрток.
+    2. Серия: серия без calibre:series_index извлекается с номером 0 (как legacy).
     3. Docdate: оба возвращают "2015" (dc:date без event).
 
-    Эквивалентность проверяется после нормализации авторов; серия фиксируется
-    как расхождение (legacy-эталон для characterization).
+    Тест — реальная эквивалентность: расхождений нет.
     """
     # Legacy: EPub через parse_epub (services.py)
     epub_file.seek(0)
@@ -126,32 +122,26 @@ def test_metadata_equivalence(epub_file):
         docdate=parser.docdate or "",
     )
 
-    # Нормализация для сравнения (legacy схлопывает повторные пробелы)
-    def normalize_full_name(name: str) -> str:
-        return " ".join(name.split())
-
-    # Проверяем эквивалентность всех полей (после нормализации имён авторов)
+    # Прямая эквивалентность: авторы сравниваются без обёрток normalize
+    # (EpubParser.authors нормализует текст creator как legacy __add_author__)
     assert legacy_metadata.title == new_metadata.title, (
         f"Title не совпадает: legacy='{legacy_metadata.title}', new='{new_metadata.title}'"
     )
-
-    # Авторы: сравнение после нормализации full_name
-    assert len(legacy_metadata.authors) == len(new_metadata.authors), (
-        f"Количество авторов не совпадает: legacy={len(legacy_metadata.authors)}, new={len(new_metadata.authors)}"
+    assert legacy_metadata.authors == new_metadata.authors, (
+        f"Авторы не совпадают: legacy={legacy_metadata.authors}, new={new_metadata.authors}"
     )
     for legacy_author, new_author in zip(legacy_metadata.authors, new_metadata.authors):
-        assert normalize_full_name(legacy_author.full_name) == normalize_full_name(
-            new_author.full_name
-        ), (
+        assert legacy_author.full_name == new_author.full_name, (
             f"Автор не совпадает: legacy='{legacy_author.full_name}', new='{new_author.full_name}'"
         )
 
     assert legacy_metadata.genres == new_metadata.genres, (
         f"Genres не совпадают: legacy={legacy_metadata.genres}, new={new_metadata.genres}"
     )
-    # Серия: РАСХОЖДЕНИЕ — legacy находит серию без index, EpubParser — нет
-    # (calibre:series есть, calibre:series_index нет → EpubParser возвращает None)
-    # Эквивалентность серии проверяется отдельно в test_series_equivalence
+    # Серия: прямая эквивалентность — серия без index извлекается с номером 0
+    assert legacy_metadata.series == new_metadata.series, (
+        f"Серии не совпадают: legacy={legacy_metadata.series}, new={new_metadata.series}"
+    )
 
     assert legacy_metadata.annotation == new_metadata.annotation, (
         f"Annotation не совпадает: legacy='{legacy_metadata.annotation}', new='{new_metadata.annotation}'"
@@ -163,23 +153,23 @@ def test_metadata_equivalence(epub_file):
         f"Lang не совпадает: legacy='{legacy_metadata.lang}', new='{new_metadata.lang}'"
     )
 
-    # Фиксируем ожидаемые значения (characterization) — legacy-эталон
+    # Фиксируем ожидаемые значения (characterization) — обе реализации
     assert legacy_metadata.title == "У меня девять жизней (шф (продолжатели))"
     assert len(legacy_metadata.authors) == 1
-    # Legacy full_name — после normalize_string (двойной пробел схлопнут)
+    # full_name — после normalize_string (двойной пробел схлопнут)
     assert legacy_metadata.authors[0].full_name == "Александр Мирер"
     assert legacy_metadata.genres == ["sf"]
-    # Legacy серия: найдена через calibre:series (без index)
+    # Серия: найдена через calibre:series (без index) — номер 0
     assert legacy_metadata.series == (Series(name="ШФ (продолжатели)", series_no=0),)
     assert legacy_metadata.lang == "ru"
     assert legacy_metadata.docdate == "2015"
     assert len(legacy_metadata.annotation) == 28  # длина аннотации
 
-    # Фиксируем поведение EpubParser (после переключения будет эталоном)
-    # EpubParser.authors — full_name как в источнике (двойной пробел сохранён)
-    assert new_metadata.authors[0].full_name == "Александр  Мирер"
-    # EpubParser.series_info — None (нет calibre:series_index)
-    assert new_metadata.series == ()
+    # Фиксируем поведение EpubParser — прямая эквивалентность с legacy
+    # EpubParser.authors — full_name после normalize_string (двойной пробел схлопнут)
+    assert new_metadata.authors[0].full_name == "Александр Мирер"
+    # EpubParser.series_info — серия без calibre:series_index извлекается с номером 0
+    assert new_metadata.series == (Series(name="ШФ (продолжатели)", series_no=0),)
 
 
 def test_series_equivalence(epub_file):
@@ -188,10 +178,10 @@ def test_series_equivalence(epub_file):
     mirer.epub имеет calibre:series='ШФ (продолжатели)' но НЕ имеет
     calibre:series_index. Legacy EPubMetadataParser возвращает
     {"title": "ШФ (продолжатели)", "index": None}; EpubParser.series_info
-    возвращает None (требует index).
+    извлекает серию с номером 0 (решение пользователя по расхождениям шага 1.3:
+    серия без index извлекается с номером 0, как legacy).
 
-    Это расхождение задокументировано: после переключения на EpubParser
-    серия «ШФ (продолжатели)» перестанет извлекаться.
+    Эквивалентность: обе реализации извлекают серию, EpubParser — с номером 0.
     """
     # Legacy
     epub_file.seek(0)
@@ -211,8 +201,8 @@ def test_series_equivalence(epub_file):
         f"получено {legacy_series!r}"
     )
 
-    # EpubParser: серии нет (calibre:series_index отсутствует → None)
-    assert new_series is None, (
-        f"EpubParser.series_info должен быть None (нет calibre:series_index), "
-        f"получено {new_series!r}"
+    # EpubParser: серия извлекается с номером 0 (calibre:series_index отсутствует)
+    assert new_series == ("ШФ (продолжатели)", 0), (
+        f"EpubParser.series_info должен быть ('ШФ (продолжатели)', 0) "
+        f"(серия без index извлекается с номером 0), получено {new_series!r}"
     )

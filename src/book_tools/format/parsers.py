@@ -13,6 +13,7 @@ from lxml.etree import _Element
 
 from book_tools.dto import Author
 from book_tools.exceptions import FB2StructureException
+from book_tools.format.util import normalize_string
 
 logger = logging.getLogger(__name__)
 
@@ -458,8 +459,10 @@ class EpubParser(EbookMetaParser):
         """Извлекает список авторов книги (правило «Фамилия, Имя», design.md §2.3).
 
         XPath ``dc:creator[@role="aut"]`` с фолбэком на все ``dc:creator``
-        сохраняется. Каждая строка проходит ``split_author_name``; пустые
-        строки и точные дубликаты исключаются, порядок как в источнике.
+        сохраняется. Текст creator нормализуется через ``normalize_string``
+        (схлопывание последовательных пробелов и strip — как в legacy
+        ``BookFile.__add_author__``) ПЕРЕД ``split_author_name``; пустые
+        строки и точные дубликаты full_name исключаются, порядок как в источнике.
         """
         creators = self._xpath(
             '/opf:package/opf:metadata/dc:creator[@role="aut"] | /opf:package/opf:metadata/dc:creator[not(@role)]'
@@ -467,7 +470,10 @@ class EpubParser(EbookMetaParser):
         authors: list[Author] = []
         seen: set[str] = set()
         for creator in creators:
-            author = split_author_name(creator.text or "")
+            raw = normalize_string(creator.text or "")
+            if not raw:
+                continue
+            author = split_author_name(raw)
             if not author.full_name.strip():
                 continue
             if author.full_name in seen:
@@ -509,10 +515,10 @@ class EpubParser(EbookMetaParser):
                 index_node = self._xpath(
                     '/opf:package/opf:metadata/opf:meta[@name="calibre:series_index"]'
                 )
-                # Если есть название серии и нет индекса в серии, считаем что серия
-                # указана ошибочно
+                # Серия без calibre:series_index извлекается с номером 0
+                # (как legacy EPubMetadataParser: index=None -> 0)
                 if not index_node:
-                    return None
+                    return series, 0
                 index: int = int(index_node[0].get("content"))
                 return series, index
 
