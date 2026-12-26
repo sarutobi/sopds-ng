@@ -388,6 +388,10 @@ CONSTANCE_CONFIG = OrderedDict(
             (2000, _("Batch size for scanner transaction batches (1000-5000)")),
         ),
         (
+            "SOPDS_SCAN_DELETE_CHUNK_SIZE",
+            (1000, _("Chunk size for books deletion (books_del_phisical)")),
+        ),
+        (
             "SOPDS_SCAN_SHED_MIN",
             ("0", _("sheduled minutes for sopds_scanner (cron syntax)")),
         ),
@@ -481,6 +485,7 @@ CONSTANCE_CONFIG_FIELDSETS = {
         "SOPDS_INPX_TEST_FILES",
         "SOPDS_DELETE_LOGICAL",
         "SOPDS_SCAN_TX_BATCH_SIZE",
+        "SOPDS_SCAN_DELETE_CHUNK_SIZE",
     ),
     "4. Scanner Shedule": (
         "SOPDS_SCAN_SHED_MIN",

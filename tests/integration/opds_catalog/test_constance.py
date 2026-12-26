@@ -14,8 +14,8 @@ class TestConstance:  # integration
         out = StringIO()
         call_command("constance", "list", stdout=out)
         out.seek(0)
-        # 37 ключей: +1 SOPDS_SCAN_TX_BATCH_SIZE (DEBT-CAT-06, T1)
-        assert out.getvalue().count("\n") == 37
+        # 38 ключей: +1 SOPDS_SCAN_DELETE_CHUNK_SIZE (DEBT-CAT-06, T5)
+        assert out.getvalue().count("\n") == 38
         out.close()
 
     def test_constance_set_get_attr(self) -> None:

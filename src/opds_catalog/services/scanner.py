@@ -4,6 +4,7 @@ import logging
 import os
 from typing import Any
 
+from opds_catalog.config import catalog_config
 from opds_catalog.constants import CAT_NORMAL
 from opds_catalog.models import (
     SIZE_BOOK_FILENAME,
@@ -103,5 +104,44 @@ def avail_check_prepare():
 
 
 def books_del_phisical():
-    """Физическое удаление книг с avail <= 1."""
-    return Book.objects.filter(avail__lte=1).delete()
+    """Физическое удаление книг с avail <= 1 (чанкизация по pk).
+
+    Возвращает кортеж (total_deleted, breakdown_dict), где total_deleted —
+    общее число удалённых объектов, breakdown_dict — разбивка по моделям.
+
+    Чанкизация: выборка делится на чанки по pk (размер чанка —
+    ``catalog_config.SCAN_DELETE_CHUNK_SIZE``, constance
+    ``SOPDS_SCAN_DELETE_CHUNK_SIZE``, default 1000). Каждый чанк удаляется
+    отдельной транзакцией в autocommit (НЕ оборачивается в общий atomic).
+
+    Downstream: интерфейс согласован с DEBT-CAT-27 (opdsdb-transactions)
+    и CAT-09 — CAT-27 переиспользует батчер/чанкизацию для записей opdsdb.
+
+    DEBT-CAT-06, T5.
+    """
+    # Собираем все pk выборки
+    pks = list(Book.objects.filter(avail__lte=1).values_list("pk", flat=True))
+
+    if not pks:
+        return (0, {})
+
+    # Получаем размер чанка из конфигурации
+    chunk_size = catalog_config.SCAN_DELETE_CHUNK_SIZE
+
+    # Агрегируем результаты удаления
+    total_deleted = 0
+    breakdown_total: dict[str, int] = {}
+
+    # Удаляем чанками по pk
+    for i in range(0, len(pks), chunk_size):
+        chunk = pks[i : i + chunk_size]
+
+        # Каждый чанк — отдельная транзакция в autocommit
+        deleted_count, breakdown = Book.objects.filter(pk__in=chunk).delete()
+
+        # Агрегируем результаты
+        total_deleted += deleted_count
+        for model_label, count in breakdown.items():
+            breakdown_total[model_label] = breakdown_total.get(model_label, 0) + count
+
+    return (total_deleted, breakdown_total)

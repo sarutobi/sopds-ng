@@ -215,5 +215,22 @@ class SopdsConfig:
         except (TypeError, ValueError):
             return 2000
 
+    @property
+    def SCAN_DELETE_CHUNK_SIZE(self) -> int:
+        """Размер чанка удаления книг (constance ``SOPDS_SCAN_DELETE_CHUNK_SIZE``).
+
+        Используется в ``books_del_phisical`` для чанкизации удаления:
+        выборка делится на чанки по pk, каждый чанк удаляется отдельной
+        транзакцией. Значение по умолчанию 1000; значение < 1 игнорируется.
+
+        Downstream: интерфейс согласован с DEBT-CAT-27 (opdsdb-transactions)
+        и CAT-09 — CAT-27 переиспользует батчер/чанкизацию для записей opdsdb.
+        """
+        try:
+            value = int(constance_config.SOPDS_SCAN_DELETE_CHUNK_SIZE)
+            return value if value >= 1 else 1000
+        except (TypeError, ValueError):
+            return 1000
+
 
 catalog_config = SopdsConfig()
