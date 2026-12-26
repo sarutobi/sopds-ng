@@ -166,7 +166,7 @@
     }
   ],
   "stats": {
-    "bad_books": 0,
+    "bad_books": [],
     "books_added": 2,
     "books_in_archives": 2,
     "books_skipped": 13

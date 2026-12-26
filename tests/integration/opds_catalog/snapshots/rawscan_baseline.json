@@ -418,7 +418,13 @@
   "genres": [],
   "series": [],
   "stats": {
-    "bad_books": 1,
+    "bad_books": [
+      {
+        "kind": "persistent",
+        "path": "./bad_R-13.fb2",
+        "reason": "Нет парсера для типа application/octet-stream (bad_R-13.fb2)"
+      }
+    ],
     "books_added": 20,
     "books_in_archives": 5,
     "books_skipped": 0

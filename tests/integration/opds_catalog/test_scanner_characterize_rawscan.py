@@ -80,7 +80,11 @@ def test_characterize_rawscan_baseline(
         "books_added": scanner_svc.books_added,
         "books_skipped": scanner_svc.books_skipped,
         "books_in_archives": scanner_svc.books_in_archives,
-        "bad_books": scanner_svc.bad_books,
+        # T4: bad_books — список QuarantineEntry → серилизуем в dict.
+        "bad_books": [
+            {"path": e.path, "reason": e.reason, "kind": e.kind}
+            for e in scanner_svc.bad_books
+        ],
     }
     snapshot = take_full_snapshot(stats)
 

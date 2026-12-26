@@ -15,6 +15,7 @@ from opds_catalog.services import scanner
 from opds_catalog.services.book_writer import BookWriter, FileSpec
 from opds_catalog.services.inpx_adapter import to_book_metadata
 from opds_catalog.services.scan_batcher import FlushResult, ScanBatcher
+from opds_catalog.services.scan_errors import QuarantineEntry, ScanFatalError
 from opds_catalog.utils import safe_log_str
 
 
@@ -42,7 +43,8 @@ class opdsScanner:
         self.arch_scanned = 0
         self.arch_skipped = 0
         self.bad_archives = 0
-        self.bad_books = 0
+        # T4: bad_books — список сбойных записей (файл + причина + классификация)
+        self.bad_books: list[QuarantineEntry] = []
         self.books_in_archives = 0
 
     def log_options(self) -> None:
@@ -66,6 +68,9 @@ class opdsScanner:
         или явный ``flush()``); статистика обновляется только по записанным
         (скоммиченным) пачкам. Возвращает результаты flush, если добавление
         книги вызвало авто-flush, иначе пустой список.
+
+        T4: fatal-ошибка (ScanFatalError) пробрасывается наверх (abort скана);
+        прочие ошибки буферизации (persistent/transient) — в quarantine-список.
         """
         try:
             results = self.batcher.add(
@@ -74,23 +79,40 @@ class opdsScanner:
                 catalog=cat,
                 cat_type=cat_type,
             )
+        except ScanFatalError:
+            # Fatal: abort скана — исключение наверх, статистику не трогаем.
+            raise
         except Exception as err:
             self.logger.error(
                 f"Error buffering book {safe_log_str(file_spec.filename)}: {err}"
             )
-            self.bad_books += 1
+            self.bad_books.append(
+                QuarantineEntry(
+                    path=f"{file_spec.rel_path}/{file_spec.filename}",
+                    reason=str(err),
+                    kind="persistent",
+                )
+            )
             return []
         self._apply_batch_results(results)
         return results
 
     def _apply_batch_results(self, results: list[FlushResult]) -> None:
-        """Обновляет общую статистику по результатам flush пачки."""
+        """Обновляет общую статистику по результатам flush пачки.
+
+        T4: сбойные записи попадают в quarantine-список (bad_books) с
+        классификацией причины; успешные — books_added/books_skipped.
+
+        T4-fix: записи с error != None уже в quarantine через drain_quarantine()
+        и не добавляются сюда повторно (однократность учёта).
+        """
         for result in results:
             if result.error is not None:
+                # T4-fix: ошибка уже в quarantine через drain_quarantine(),
+                # только логируем — не добавляем в bad_books повторно.
                 self.logger.error(
                     f"Error saving book {safe_log_str(result.pending.file.filename)}: {result.error}"
                 )
-                self.bad_books += 1
                 continue
             outcome = result.outcome
             if outcome is None:
@@ -115,10 +137,38 @@ class opdsScanner:
         границах архивов (``processzip``/``processinpx``); при прямых
         вызовах ``processfile``/``processzip`` вне полного скана запись
         становится видимой только после явного ``flush()``.
+
+        T4: fatal-ошибка (ScanFatalError) пробрасывается наверх (abort скана).
+        Quarantine-список батчера (persistent/transient с исчерпанием retry)
+        переносится в ``bad_books`` вызывающего кода.
+
+        T4-fix: quarantine переносится ОДИН раз через drain_quarantine(),
+        чтобы повторные flush() не дублировали записи.
         """
         results = self.batcher.flush()
+        # T4-fix: drain_quarantine() переносит записи и очищает _quarantine,
+        # чтобы повторные flush() не добавляли дубликаты в bad_books.
+        self.bad_books.extend(self.batcher.drain_quarantine())
         self._apply_batch_results(results)
         return results
+
+    def write_quarantine_log(self) -> None:
+        """Выгружает quarantine-список сбойных записей в лог (T4).
+
+        Список собирается в ``ScanBatcher.quarantine`` (persistent-ошибки
+        и transient-ошибки с исчерпанием retry) и в ``bad_books``
+        (ошибки парсинга/буферизации). Метод вызывается в конце ``scan_all``
+        после финального flush; список НЕ очищается — вызывающий код может
+        использовать его для статистики.
+        """
+        if not self.bad_books:
+            return
+        self.logger.warning(
+            f"Quarantine: {len(self.bad_books)} сбойных записей "
+            f"(persistent/transient с исчерпанием retry):"
+        )
+        for entry in self.bad_books:
+            self.logger.warning(f"  - {entry.path} [{entry.kind}]: {entry.reason}")
 
     def log_stats(self) -> None:
         """Вывод в лог статистики работы сканера"""
@@ -126,7 +176,8 @@ class opdsScanner:
         self.t2 = datetime.timedelta(seconds=time.time())
         self.logger.info("Books added      : " + str(self.books_added))
         self.logger.info("Books skipped    : " + str(self.books_skipped))
-        self.logger.info("Bad books        : " + str(self.bad_books))
+        # T4: bad_books — список сбойных записей (quarantine).
+        self.logger.info("Bad books        : " + str(len(self.bad_books)))
         if catalog_config.DELETE_LOGICAL:
             self.logger.info("Books deleted    : " + str(self.books_deleted))
         else:
@@ -194,6 +245,10 @@ class opdsScanner:
         # Финальный flush остатка буфера: незакоммиченные записи пачки
         # должны попасть в БД до удаления недоступных книг.
         self.flush()
+
+        # T4: выгрузка quarantine-списка в лог (после финального flush,
+        # до удаления недоступных книг — bad_books нужен для статистики).
+        self.write_quarantine_log()
 
         self.books_deleted = scanner.books_del_phisical()
 
@@ -400,7 +455,14 @@ class opdsScanner:
                     self.logger.error(
                         f"{safe_log_str(rel_path)} - {safe_log_str(name)} book parse error, skipping. Error was: {err}"
                     )
-                    self.bad_books += 1
+                    # T4: сбой парсинга — в quarantine-список.
+                    self.bad_books.append(
+                        QuarantineEntry(
+                            path=f"{rel_path}/{name}",
+                            reason=str(err),
+                            kind="persistent",
+                        )
+                    )
 
                 if book_data:
                     # Прямая передача DTO из create_bookfile в BookWriter.save_book
@@ -415,4 +477,24 @@ class opdsScanner:
                 self.logger.error(
                     f"{rel_path} - {name} book UnicodeEncodeError error, skipping. Error was: {err}"
                 )
-                self.bad_books += 1
+                # T4: ошибка кодировки — в quarantine-список.
+                self.bad_books.append(
+                    QuarantineEntry(
+                        path=f"{rel_path}/{name}",
+                        reason=str(err),
+                        kind="persistent",
+                    )
+                )
+
+            except Exception as err:
+                self.logger.error(
+                    f"{rel_path} - {name} book error, skipping. Error was: {err}"
+                )
+                # T4: ошибка буферизации/записи — в quarantine-список.
+                self.bad_books.append(
+                    QuarantineEntry(
+                        path=f"{rel_path}/{name}",
+                        reason=str(err),
+                        kind="persistent",
+                    )
+                )

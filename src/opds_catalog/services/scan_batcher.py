@@ -1,4 +1,4 @@
-"""Батчинг транзакций сканера (DEBT-CAT-06, T1+T2).
+"""Батчинг транзакций сканера (DEBT-CAT-06, T1+T2+T4).
 
 ``ScanBatcher`` буферизует записи книг пачки и записывает их через
 ``BookWriter.prepare`` (фаза 1, autocommit) и ``BookWriter.write``
@@ -12,10 +12,26 @@
 в одной ``transaction.atomic()`` с savepoint-изоляцией на каждую книгу:
 битая книга откатывается к savepoint, пачка продолжает с остальными.
 
-Классификация откатов (transient/persistent/quarantine) — задача T4.
+Обработка отката (T4): ошибки записи пачки классифицируются
+(``scan_errors.classify_error``):
+- **transient** (deadlock, serialization failure, lock timeout,
+  кратковременный обрыв БД) — retry пачки с exponential backoff;
+  при исчерпании попыток — skip + quarantine;
+- **persistent** (IntegrityError FK/unique, ошибки данных) — сразу
+  skip + quarantine (retry бессмысленен);
+- **fatal** (БД недоступна, config error, permission denied) — abort
+  скана: пачка пробрасывается как ``ScanFatalError``;
+- **crash** (OOM kill, segfault) — БД откатывает незакоммиченную пачку
+  автоматически; перезапуск → re-scan идемпотентен (exists находит
+  закоммиченные книги), явной обработки не требует.
+
+Quarantine-список сбойных записей (файл + причина + классификация)
+копится в ``ScanBatcher.quarantine``; вызывающий код (opdsScanner)
+собирает его в общий список и выгружает в лог.
 """
 
 import logging
+import time
 from dataclasses import dataclass, field
 
 from django.db import transaction
@@ -27,6 +43,11 @@ from opds_catalog.services.book_writer import (
     FileSpec,
     PreparedBook,
     WriteOutcome,
+)
+from opds_catalog.services.scan_errors import (
+    QuarantineEntry,
+    ScanFatalError,
+    classify_error,
 )
 
 #: Значение по умолчанию для размера пачки транзакций скана.
@@ -90,12 +111,17 @@ class ScanBatcher:
       автоматически выполняется ``flush()``;
     - ``flush()`` — записать накопленный буфер одной пачкой и вернуть
       результаты записи по каждой записи буфера;
-    - ``pending_count`` / ``flushed_count`` / ``total_added`` — счётчики записей.
+    - ``pending_count`` / ``flushed_count`` / ``total_added`` — счётчики записей;
+    - ``quarantine`` — список сбойных записей (файл + причина + классификация).
 
     Явный ``batch_size`` (``>= 1``) используется как есть, без clamp —
     это позволяет юнит-тестам использовать малые пачки. Когда ``batch_size``
     не задан, размер берётся из ``catalog_config.SCAN_TX_BATCH_SIZE`` и
     приводится через :func:`resolve_batch_size` (диапазон 1000–5000).
+
+    T4: transient-ошибки пачки повторяются с exponential backoff
+    (``max_attempts``/``retry_base_delay``); persistent — сразу в
+    quarantine; fatal — ``ScanFatalError`` (abort скана).
     """
 
     def __init__(
@@ -103,6 +129,8 @@ class ScanBatcher:
         writer: BookWriter,
         batch_size: int | None = None,
         logger: logging.Logger | None = None,
+        max_attempts: int = 3,
+        retry_base_delay: float = 1.0,
     ) -> None:
         self._writer = writer
         if batch_size is None:
@@ -124,6 +152,9 @@ class ScanBatcher:
         self._buffer: list[BufferedBook] = []
         self._flushed_count = 0
         self._total_added = 0
+        self._max_attempts = max_attempts
+        self._retry_base_delay = retry_base_delay
+        self._quarantine: list[QuarantineEntry] = []
 
     @property
     def batch_size(self) -> int:
@@ -144,6 +175,27 @@ class ScanBatcher:
     def total_added(self) -> int:
         """Общее количество записей, добавленных через :meth:`add`."""
         return self._total_added
+
+    @property
+    def quarantine(self) -> list[QuarantineEntry]:
+        """Сбойные записи пачек (файл + причина + классификация).
+
+        Пополняется при skip+quarantine: persistent-ошибки и transient-ошибки
+        с исчерпанием retry. Не очищается автоматически — вызывающий код
+        (opdsScanner) выгружает список в лог и может очистить его сам.
+        """
+        return self._quarantine
+
+    def drain_quarantine(self) -> list[QuarantineEntry]:
+        """Возвращает quarantine-список и очищает его (однократность учёта).
+
+        T4-fix: метод для переноса quarantine-записей в bad_books вызывающего
+        кода. Возвращает список записей и очищает внутренний ``_quarantine``,
+        чтобы повторные flush() не дублировали записи.
+        """
+        entries = self._quarantine
+        self._quarantine = []
+        return entries
 
     def add(
         self,
@@ -193,6 +245,11 @@ class ScanBatcher:
         с savepoint-изоляцией на каждую книгу (вложенный ``atomic``):
         битая книга откатывается к savepoint, пачка продолжает с остальными
         (1 битая ≠ потеря пачки). Успешные книги пачки коммитятся вместе.
+
+        T4: ошибка ВНЕ savepoint (падение пачки) классифицируется:
+        transient — retry пачки с exponential backoff (до ``max_attempts``
+        попыток); persistent — сразу skip+quarantine; fatal — abort скана
+        (``ScanFatalError``). При исчерпании retry пачки — skip+quarantine.
         """
         if not self._buffer:
             return []
@@ -200,44 +257,102 @@ class ScanBatcher:
         self._buffer = []
         results: list[FlushResult] = []
         written = 0
-        try:
-            with transaction.atomic():
-                for item in pending:
-                    # Savepoint-изоляция на каждую книгу: битая книга
-                    # откатывается к savepoint, пачка продолжает.
-                    try:
-                        with transaction.atomic():
-                            outcome = self._writer.write(
-                                item.prepared,
-                                meta=item.meta,
-                                file=item.file,
-                                catalog=item.catalog,
-                                cat_type=item.cat_type,
+        attempt = 0
+        last_err: Exception | None = None
+        while True:
+            attempt += 1
+            last_err = None  # noqa: F841 — используется в finally для логирования
+            try:
+                with transaction.atomic():
+                    for item in pending:
+                        # Savepoint-изоляция на каждую книгу: битая книга
+                        # откатывается к savepoint, пачка продолжает.
+                        try:
+                            with transaction.atomic():
+                                outcome = self._writer.write(
+                                    item.prepared,
+                                    meta=item.meta,
+                                    file=item.file,
+                                    catalog=item.catalog,
+                                    cat_type=item.cat_type,
+                                )
+                        except Exception as book_err:
+                            # Transient-ошибка на уровне книги: retry пачки.
+                            # Persistent/fatal — savepoint откатил книгу,
+                            # пачка продолжает с остальными.
+                            kind = classify_error(book_err)
+                            if kind == "fatal":
+                                # Fatal: abort скана.
+                                raise
+                            elif kind == "transient":
+                                # Transient: поднимаем наверх для retry пачки.
+                                raise
+                            # Persistent в savepoint: книга откатана,
+                            # пачка продолжает.
+                            self._logger.warning(
+                                f"ScanBatcher: книга "
+                                f"{item.file.rel_path}/{item.file.filename} "
+                                f"откатана к savepoint ({kind}): {book_err}"
                             )
-                    except Exception as book_err:
-                        self._logger.warning(
-                            f"ScanBatcher: книга "
-                            f"{item.file.rel_path}/{item.file.filename} "
-                            f"откатана к savepoint: {book_err}"
-                        )
+                            # T4: persistent/fatal в savepoint — книга в quarantine.
+                            self._quarantine.append(
+                                QuarantineEntry(
+                                    path=f"{item.file.rel_path}/{item.file.filename}",
+                                    reason=str(book_err),
+                                    kind=kind,
+                                )
+                            )
+                            results.append(
+                                FlushResult(pending=item, outcome=None, error=book_err)
+                            )
+                            continue
                         results.append(
-                            FlushResult(pending=item, outcome=None, error=book_err)
+                            FlushResult(pending=item, outcome=outcome, error=None)
                         )
-                        continue
-                    results.append(
-                        FlushResult(pending=item, outcome=outcome, error=None)
+                        written += 1
+                break  # Пачка записана — выходим из цикла retry.
+            except Exception as err:
+                # Падение ВНЕ savepoint (например, недоступна БД при входе
+                # в atomic пачки): откатывается вся пачка. Классификация T4.
+                kind = classify_error(err)
+                if kind == "fatal":
+                    # Fatal: abort скана — исключение наверх.
+                    self._logger.error(
+                        f"ScanBatcher: фатальная ошибка пачки из "
+                        f"{len(pending)} записей: {err}"
                     )
-                    written += 1
-        except Exception as err:
-            # Падение ВНЕ savepoint (например, недоступна БД при входе
-            # в atomic пачки): откатывается вся пачка. Классификация
-            # transient/persistent/quarantine — T4.
-            self._logger.error(
-                f"ScanBatcher: откат пачки из {len(pending)} записей: {err}"
-            )
-            return [
-                FlushResult(pending=item, outcome=None, error=err) for item in pending
-            ]
+                    raise ScanFatalError(str(err)) from err
+                if kind == "transient" and attempt < self._max_attempts:
+                    # Transient: retry пачки с exponential backoff.
+                    delay = self._retry_base_delay * (2 ** (attempt - 1))
+                    self._logger.warning(
+                        f"ScanBatcher: transient-ошибка пачки из "
+                        f"{len(pending)} записей (попытка {attempt}/"
+                        f"{self._max_attempts}): {err}; повтор через "
+                        f"{delay:.1f}с"
+                    )
+                    _sleep(delay)
+                    # При повторе результаты предыдущей попытки сбрасываются:
+                    # пачка пишется целиком заново.
+                    results = []
+                    written = 0
+                    continue
+                # Лимит попыток исчерпан либо ошибка постоянная:
+                # skip + quarantine всей пачки.
+                self._logger.error(
+                    f"ScanBatcher: откат пачки из {len(pending)} записей "
+                    f"({kind}): {err}"
+                )
+                for item in pending:
+                    self._quarantine.append(
+                        QuarantineEntry(
+                            path=f"{item.file.rel_path}/{item.file.filename}",
+                            reason=str(err),
+                            kind=kind,
+                        )
+                    )
+                    results.append(FlushResult(pending=item, outcome=None, error=err))
+                break
         self._flushed_count += written
         return results
 
@@ -247,3 +362,8 @@ class ScanBatcher:
     def __exit__(self, exc_type, exc, tb) -> None:
         # Финальный flush остатка буфера при выходе из контекста.
         self.flush()
+
+
+def _sleep(seconds: float) -> None:
+    """Пауза между попытками retry (вынесено для monkeypatch в тестах)."""
+    time.sleep(seconds)

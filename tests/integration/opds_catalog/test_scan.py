@@ -248,7 +248,8 @@ class TestBookScaner(object):
         scanner = opdsScanner()
         scanner.scan_all()
         assert scanner.books_added == 8
-        assert scanner.bad_books == 3
+        # T4: bad_books — список сбойных записей (quarantine).
+        assert len(scanner.bad_books) == 3
         assert Book.objects.all().count() == 8
         assert Author.objects.all().count() == 7
         assert Genre.objects.all().count() == 6
@@ -265,5 +266,6 @@ def test_inpx_scanner(fake_sopds_root_lib) -> None:
     scanner = opdsScanner()
     scanner.scan_all()
     assert scanner.books_added == 3
-    assert scanner.bad_books == 0
+    # T4: bad_books — список сбойных записей (quarantine).
+    assert len(scanner.bad_books) == 0
     assert Book.objects.count() == scanner.books_added
