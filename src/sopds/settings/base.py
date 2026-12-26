@@ -384,6 +384,10 @@ CONSTANCE_CONFIG = OrderedDict(
         ),
         ("SOPDS_DELETE_LOGICAL", (False, _("Logical deleting unavialable files"))),
         (
+            "SOPDS_SCAN_TX_BATCH_SIZE",
+            (2000, _("Batch size for scanner transaction batches (1000-5000)")),
+        ),
+        (
             "SOPDS_SCAN_SHED_MIN",
             ("0", _("sheduled minutes for sopds_scanner (cron syntax)")),
         ),
@@ -476,6 +480,7 @@ CONSTANCE_CONFIG_FIELDSETS = {
         "SOPDS_INPX_TEST_ZIP",
         "SOPDS_INPX_TEST_FILES",
         "SOPDS_DELETE_LOGICAL",
+        "SOPDS_SCAN_TX_BATCH_SIZE",
     ),
     "4. Scanner Shedule": (
         "SOPDS_SCAN_SHED_MIN",

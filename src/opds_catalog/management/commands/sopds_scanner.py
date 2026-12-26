@@ -6,7 +6,7 @@ import sys
 from apscheduler.schedulers.blocking import BlockingScheduler
 from django.conf import settings as main_settings
 from django.core.management.base import BaseCommand
-from django.db import connection, connections, transaction
+from django.db import connection, connections
 
 # from opds_catalog.settings import SCANNER_LOG, SCAN_SHED_DAY, SCAN_SHED_DOW, SCAN_SHED_HOUR, SCAN_SHED_MIN, LOGLEVEL, SCANNER_PID
 from opds_catalog import settings
@@ -106,8 +106,10 @@ class Command(BaseCommand):
 
         scanner.writer.warmup(DbSnapshotSource())
 
-        with transaction.atomic():
-            scanner.scan_all()
+        # Скан коммитит пачками через ScanBatcher (DEBT-CAT-06, T1):
+        # каждая пачка — своя transaction.atomic(), внешней транзакции
+        # на весь scan_all больше нет.
+        scanner.scan_all()
         self.logger.debug("Updating library statistics")
         Counter.objects.update_known_counters()
         self.logger.debug("Releasing lock")

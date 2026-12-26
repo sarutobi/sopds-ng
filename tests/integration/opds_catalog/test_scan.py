@@ -37,6 +37,7 @@ class TestBookScaner(object):
             0,
             495373,
         )
+        scanner.flush()  # сброс буфера батчера: запись видна после flush
         book = Book.objects.get(filename=self.test_fb2)
         assert book is not None
         assert scanner.books_added == 1
@@ -122,6 +123,7 @@ class TestBookScaner(object):
             0,
             491279,
         )
+        scanner.flush()  # сброс буфера батчера: запись видна после flush
         book = Book.objects.get(filename=self.test_epub)
         assert book is not None
         assert scanner.books_added == 1
@@ -166,6 +168,7 @@ class TestBookScaner(object):
             0,
             542811,
         )
+        scanner.flush()  # сброс буфера батчера: запись видна после flush
         book = Book.objects.get(filename=self.test_mobi)
         assert book is not None
         assert scanner.books_added == 1

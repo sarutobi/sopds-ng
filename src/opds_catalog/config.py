@@ -202,5 +202,18 @@ class SopdsConfig:
     def SCAN_START_DIRECTLY(self) -> bool:
         return constance_config.SOPDS_SCAN_START_DIRECTLY
 
+    @property
+    def SCAN_TX_BATCH_SIZE(self) -> int:
+        """Размер пачки транзакций скана (constance ``SOPDS_SCAN_TX_BATCH_SIZE``).
+
+        Сырое значение из constance; приведение к допустимому диапазону
+        1000–5000 (clamp/значение по умолчанию 2000) выполняется в
+        ``ScanBatcher`` через ``resolve_batch_size``.
+        """
+        try:
+            return int(constance_config.SOPDS_SCAN_TX_BATCH_SIZE)
+        except (TypeError, ValueError):
+            return 2000
+
 
 catalog_config = SopdsConfig()

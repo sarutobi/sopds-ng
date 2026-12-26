@@ -45,6 +45,7 @@ def test_duplicate_genres_fb2(tmp_path) -> None:
         0,
         os.path.getsize(fb2_path),
     )
+    scanner.flush()  # сброс буфера батчера: запись видна после flush
 
     book = Book.objects.get(filename=fb2_path.name)
     assert book is not None

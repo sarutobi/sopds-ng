@@ -14,6 +14,7 @@ from opds_catalog.constants import CAT_INP, CAT_INPX, CAT_NORMAL, CAT_ZIP
 from opds_catalog.services import scanner
 from opds_catalog.services.book_writer import BookWriter, FileSpec
 from opds_catalog.services.inpx_adapter import to_book_metadata
+from opds_catalog.services.scan_batcher import FlushResult, ScanBatcher
 from opds_catalog.utils import safe_log_str
 
 
@@ -24,6 +25,9 @@ class opdsScanner:
         else:
             self.logger = logging.getLogger("scanner")
         self.writer = BookWriter(logger=self.logger)
+        # Батчер транзакций скана (DEBT-CAT-06, T1): записи книг пишутся
+        # пачками, каждая пачка — в отдельной transaction.atomic().
+        self.batcher = ScanBatcher(self.writer, logger=self.logger)
         self.init_stats()
 
     def init_stats(self) -> None:
@@ -56,34 +60,65 @@ class opdsScanner:
             self.logger.debug(f"temp_dir = {catalog_config.TEMP_DIR}")
 
     def _save_book_with_stats(self, meta, file_spec, cat, cat_type):
-        """Внутренний метод для сохранения книги и обновления общей статистики."""
+        """Буферизует книгу в ScanBatcher и обновляет статистику по записанным пачкам.
+
+        Запись в БД откладывается до flush пачки (достижение размера пачки
+        или явный ``flush()``); статистика обновляется только по записанным
+        (скоммиченным) пачкам. Возвращает результаты flush, если добавление
+        книги вызвало авто-flush, иначе пустой список.
+        """
         try:
-            outcome = self.writer.save_book(
+            results = self.batcher.add(
                 meta,
                 file=file_spec,
                 catalog=cat,
                 cat_type=cat_type,
             )
+        except Exception as err:
+            self.logger.error(
+                f"Error buffering book {safe_log_str(file_spec.filename)}: {err}"
+            )
+            self.bad_books += 1
+            return []
+        self._apply_batch_results(results)
+        return results
 
+    def _apply_batch_results(self, results: list[FlushResult]) -> None:
+        """Обновляет общую статистику по результатам flush пачки."""
+        for result in results:
+            if result.error is not None:
+                self.logger.error(
+                    f"Error saving book {safe_log_str(result.pending.file.filename)}: {result.error}"
+                )
+                self.bad_books += 1
+                continue
+            outcome = result.outcome
+            if outcome is None:
+                continue
             if outcome.created:
                 self.books_added += 1
-                if cat_type != CAT_NORMAL:
+                if result.pending.cat_type != CAT_NORMAL:
                     self.books_in_archives += 1
                 self.logger.info(
-                    f"Book {safe_log_str(file_spec.filename)} added to database."
+                    f"Book {safe_log_str(result.pending.file.filename)} added to database."
                 )
             else:
                 self.books_skipped += 1
                 self.logger.info(
-                    f"Book {safe_log_str(file_spec.filename)} already in database."
+                    f"Book {safe_log_str(result.pending.file.filename)} already in database."
                 )
-            return outcome
-        except Exception as err:
-            self.logger.error(
-                f"Error saving book {safe_log_str(file_spec.filename)}: {err}"
-            )
-            self.bad_books += 1
-            return None
+
+    def flush(self) -> list[FlushResult]:
+        """Сбрасывает накопленный буфер батчера в БД и обновляет статистику.
+
+        Вызывается в конце ``scan_all`` (финальный flush остатка) и на
+        границах архивов (``processzip``/``processinpx``); при прямых
+        вызовах ``processfile``/``processzip`` вне полного скана запись
+        становится видимой только после явного ``flush()``.
+        """
+        results = self.batcher.flush()
+        self._apply_batch_results(results)
+        return results
 
     def log_stats(self) -> None:
         """Вывод в лог статистики работы сканера"""
@@ -155,6 +190,10 @@ class opdsScanner:
                     self.logger.debug(f"Process regular file {safe_log_str(file)}")
                     file_size = os.path.getsize(file)
                     self.processfile(name, full_path, file, None, 0, file_size)
+
+        # Финальный flush остатка буфера: незакоммиченные записи пачки
+        # должны попасть в БД до удаления недоступных книг.
+        self.flush()
 
         self.books_deleted = scanner.books_del_phisical()
 
@@ -271,6 +310,8 @@ class opdsScanner:
             inpx.INPX_TEST_ZIP = catalog_config.INPX_TEST_ZIP
             inpx.INPX_TEST_FILES = catalog_config.INPX_TEST_FILES
             inpx.parse()
+            # Граница архива: сбрасываем накопленные записи INPX пачкой.
+            self.flush()
 
     def processzip(self, name, full_path, file):
         self.logger.info(f"Start processing zipfile {safe_log_str(name)}")
@@ -310,6 +351,8 @@ class opdsScanner:
                 )
                 zip_process_error = 1
             self.bad_archives += zip_process_error
+            # Граница архива: сбрасываем накопленные записи ZIP пачкой.
+            self.flush()
 
     def processfile(self, name, full_path, file, cat, archive=0, file_size=0):
         self.logger.info(f"Start processing file {safe_log_str(name)}")
