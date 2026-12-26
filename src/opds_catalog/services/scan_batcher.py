@@ -1,24 +1,33 @@
-"""Батчинг транзакций сканера (DEBT-CAT-06, T1).
+"""Батчинг транзакций сканера (DEBT-CAT-06, T1+T2).
 
 ``ScanBatcher`` буферизует записи книг пачки и записывает их через
-``BookWriter.save_book`` одной пачкой внутри отдельной ``transaction.atomic()``:
+``BookWriter.prepare`` (фаза 1, autocommit) и ``BookWriter.write``
+(фаза 2, одна ``transaction.atomic()`` на пачку + savepoint по книге):
 каждая пачка — своя транзакция. Завершённые пачки переживают крах скана
 посреди обхода, а блокировки БД держатся только на уровне пачки.
 
-Двухфазная запись (резолв справочников в autocommit + savepoint по книге)
-и классификация откатов — отдельные задачи T2/T4 и в этот модуль НЕ входят:
-при ошибке внутри пачки откатывается вся пачка (записи будут переобработаны
-при следующем скане — запись идемпотентна по ``(path, filename)``).
+Двухфазная запись (T2): фаза 1 — резолв справочников пачки в AUTO COMMIT
+(каждый ``create`` коммитится сразу; упавший create в кэш не попадает →
+кэш валиден всегда, evict не нужен); фаза 2 — запись книг+связей пачкой
+в одной ``transaction.atomic()`` с savepoint-изоляцией на каждую книгу:
+битая книга откатывается к savepoint, пачка продолжает с остальными.
+
+Классификация откатов (transient/persistent/quarantine) — задача T4.
 """
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from django.db import transaction
 
 from book_tools.dto import BookMetadata
 from opds_catalog.models import Catalog
-from opds_catalog.services.book_writer import BookWriter, FileSpec, WriteOutcome
+from opds_catalog.services.book_writer import (
+    BookWriter,
+    FileSpec,
+    PreparedBook,
+    WriteOutcome,
+)
 
 #: Значение по умолчанию для размера пачки транзакций скана.
 SCAN_TX_BATCH_SIZE_DEFAULT = 2000
@@ -45,12 +54,18 @@ def resolve_batch_size(value: object) -> int:
 
 @dataclass(frozen=True)
 class BufferedBook:
-    """Запись книги, ожидающая записи в БД (один элемент буфера пачки)."""
+    """Запись книги, ожидающая записи в БД (один элемент буфера пачки).
+
+    При добавлении в буфер (``add``) выполняется фаза 1 — резолв
+    справочников (``BookWriter.prepare``) в AUTO COMMIT; результат
+    сохраняется в ``prepared`` и используется фазой 2 (``write``).
+    """
 
     meta: BookMetadata
     file: FileSpec
     catalog: Catalog
     cat_type: int
+    prepared: PreparedBook | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -140,11 +155,26 @@ class ScanBatcher:
     ) -> list[FlushResult]:
         """Добавляет книгу в буфер пачки.
 
+        Фаза 1 (T2): резолв справочников (``BookWriter.prepare``) выполняется
+        СРАЗУ при добавлении — в AUTO COMMIT (вне ``transaction.atomic()``).
+        Каждый ``create`` справочника коммитится немедленно; упавший create
+        в кэш ``BookWriter`` не попадает → кэш валиден всегда, evict не нужен.
+
         Если буфер достиг размера пачки, выполняется flush и возвращаются
         результаты записи пачки; иначе возвращается пустой список.
         """
+        # Фаза 1: резолв справочников в AUTO COMMIT (вне atomic).
+        # Ошибка резолва — исключение на уровне вызывающего кода скана
+        # (классификация transient/persistent — T4).
+        prepared = self._writer.prepare(meta)
         self._buffer.append(
-            BufferedBook(meta=meta, file=file, catalog=catalog, cat_type=cat_type)
+            BufferedBook(
+                meta=meta,
+                file=file,
+                catalog=catalog,
+                cat_type=cat_type,
+                prepared=prepared,
+            )
         )
         self._total_added += 1
         if len(self._buffer) >= self._batch_size:
@@ -152,38 +182,63 @@ class ScanBatcher:
         return []
 
     def flush(self) -> list[FlushResult]:
-        """Записывает буфер пачки одной транзакцией и очищает буфер.
+        """Записывает буфер пачки двумя фазами и очищает буфер.
 
-        Пустой буфер — no-op (транзакция не открывается). При исключении
-        внутри пачки вся пачка откатывается, буфер очищается, а в
-        результатах каждой записи пачки указывается ошибка; скан может
-        продолжаться с новой пачки.
+        Пустой буфер — no-op (транзакция не открывается).
+
+        Фаза 1 (резолв справочников, ``prepare``) выполнена в ``add`` в
+        AUTO COMMIT — кэш ``BookWriter`` валиден всегда, evict не нужен.
+
+        Фаза 2: книги+связи пачки пишутся в одной ``transaction.atomic()``
+        с savepoint-изоляцией на каждую книгу (вложенный ``atomic``):
+        битая книга откатывается к savepoint, пачка продолжает с остальными
+        (1 битая ≠ потеря пачки). Успешные книги пачки коммитятся вместе.
         """
         if not self._buffer:
             return []
         pending = self._buffer
         self._buffer = []
         results: list[FlushResult] = []
+        written = 0
         try:
             with transaction.atomic():
                 for item in pending:
-                    outcome = self._writer.save_book(
-                        item.meta,
-                        file=item.file,
-                        catalog=item.catalog,
-                        cat_type=item.cat_type,
-                    )
+                    # Savepoint-изоляция на каждую книгу: битая книга
+                    # откатывается к savepoint, пачка продолжает.
+                    try:
+                        with transaction.atomic():
+                            outcome = self._writer.write(
+                                item.prepared,
+                                meta=item.meta,
+                                file=item.file,
+                                catalog=item.catalog,
+                                cat_type=item.cat_type,
+                            )
+                    except Exception as book_err:
+                        self._logger.warning(
+                            f"ScanBatcher: книга "
+                            f"{item.file.rel_path}/{item.file.filename} "
+                            f"откатана к savepoint: {book_err}"
+                        )
+                        results.append(
+                            FlushResult(pending=item, outcome=None, error=book_err)
+                        )
+                        continue
                     results.append(
                         FlushResult(pending=item, outcome=outcome, error=None)
                     )
+                    written += 1
         except Exception as err:
+            # Падение ВНЕ savepoint (например, недоступна БД при входе
+            # в atomic пачки): откатывается вся пачка. Классификация
+            # transient/persistent/quarantine — T4.
             self._logger.error(
                 f"ScanBatcher: откат пачки из {len(pending)} записей: {err}"
             )
             return [
                 FlushResult(pending=item, outcome=None, error=err) for item in pending
             ]
-        self._flushed_count += len(results)
+        self._flushed_count += written
         return results
 
     def __enter__(self) -> "ScanBatcher":

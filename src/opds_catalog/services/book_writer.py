@@ -55,6 +55,18 @@ class WriteOutcome:
     series_linked: int
 
 
+@dataclass(frozen=True)
+class PreparedBook:
+    """Подготовленная книга: резолв справочников выполнен (фаза 1).
+
+    Хранит resolved сущности авторов, жанров и серий для последующей записи.
+    """
+
+    authors: list[AuthorModel]
+    genres: list[GenreModel]
+    series: list[SeriesModel]
+
+
 class SnapshotSource(Protocol):
     """Источник прогревочных строк справочников.
 
@@ -140,6 +152,154 @@ class BookWriter:
         # Заполнение кэша серий
         for key, series in source.series():
             self._series[self._cache_key(key, "series")] = series
+
+    def prepare(self, meta: BookMetadata) -> PreparedBook:
+        """Фаза 1: резолв справочников (авторов, жанров, серий) без записи книги.
+
+        Возвращает PreparedBook с resolved сущностями для последующей записи.
+        Используется в двухфазной схеме записи: фаза 1 — prepare (autocommit),
+        фаза 2 — write (в одной atomic + savepoint по книге).
+
+        Важно: НЕ записывает книгу, только резолвит справочники.
+        """
+        authors: list[AuthorModel] = []
+        for a_meta in meta.authors:
+            author = self._resolve_author(a_meta)
+            if author is not None:
+                authors.append(author)
+
+        genres: list[GenreModel] = []
+        for g_name in meta.genres:
+            genre = self._resolve_genre(g_name)
+            genres.append(genre)
+
+        series: list[SeriesModel] = []
+        for s_meta in meta.series:
+            series_obj = self._resolve_series(s_meta.name)
+            series.append(series_obj)
+
+        return PreparedBook(authors=authors, genres=genres, series=series)
+
+    def write(
+        self,
+        prepared: PreparedBook,
+        *,
+        meta: BookMetadata,
+        file: FileSpec,
+        catalog: Catalog,
+        cat_type: int,
+    ) -> WriteOutcome:
+        """Фаза 2: запись книги и установление связей (с prepared справочниками).
+
+        Создаёт/обновляет книгу и связывает её с подготовленными сущностями
+        (авторами, жанрами, сериями).
+
+        Возвращает WriteOutcome со статистикой записи.
+        """
+        from opds_catalog.utils import p
+
+        # SEC-03: Нормализация данных и защита от DoS/ошибок БД
+        title = (meta.title or "").strip() or file.filename
+
+        norm_title = p(title, SIZE_BOOK_TITLE)
+        norm_annotation = p(meta.annotation or "", 10000)
+        norm_docdate = p(meta.docdate or "", 32)
+        norm_lang = p(meta.lang or "", 16)
+        norm_format = p(file.extension or "", 8)
+
+        # Идемпотентность по (path, filename)
+        try:
+            book = Book.objects.get(path=file.rel_path, filename=file.filename)
+            book.avail = 2
+            book.title = norm_title
+            book.annotation = norm_annotation
+            book.docdate = norm_docdate
+            book.lang = norm_lang
+            book.format = norm_format
+            book.save()
+            # Связи не пересоздаются при нахождении книги
+            # (историческое поведение save_book: baseline-снапшоты
+            # characterization-тестов фиксируют именно его).
+            return WriteOutcome(
+                book=book,
+                created=False,
+                authors_linked=0,
+                genres_linked=0,
+                series_linked=0,
+            )
+        except Book.DoesNotExist:
+            # Создание новой книги с нормализованными данными
+            book = Book.objects.create(
+                path=file.rel_path,
+                filename=file.filename,
+                title=norm_title,
+                search_title=norm_title.upper(),
+                avail=2,
+                catalog=catalog,
+                cat_type=cat_type,
+                filesize=file.file_size,
+                format=norm_format,
+                docdate=norm_docdate,
+                lang=norm_lang,
+                lang_code=getlangcode(norm_title),
+                annotation=norm_annotation,
+            )
+
+            # Связи с авторами (prepared; резолв выполнен в фазе 1)
+            authors_linked = 0
+            for author in prepared.authors:
+                book.authors.add(author)
+                authors_linked += 1
+
+            # Связи с жанрами (prepared)
+            genres_linked = 0
+            for genre in prepared.genres:
+                book.genres.add(genre)
+                genres_linked += 1
+
+            # Связи с сериями (prepared + meta.series для ser_no;
+            # ser_no — атрибут связи книги, хранится в бд-связи)
+            series_linked = 0
+            for i, series_obj in enumerate(prepared.series):
+                # ser_no берём из meta.series (порядок совпадает с prepared.series)
+                if i < len(meta.series):
+                    ser_no = meta.series[i].series_no
+                else:
+                    ser_no = None
+
+                bseries.objects.get_or_create(
+                    book=book, ser=series_obj, defaults={"ser_no": ser_no}
+                )
+                series_linked += 1
+
+            return WriteOutcome(
+                book=book,
+                created=True,
+                authors_linked=authors_linked,
+                genres_linked=genres_linked,
+                series_linked=series_linked,
+            )
+
+    def save_book(
+        self,
+        meta: BookMetadata,
+        *,
+        file: FileSpec,
+        catalog: Catalog,
+        cat_type: int,
+    ) -> WriteOutcome:
+        """Сохранение книги и установление связей (design §2.1).
+
+        Обёртка prepare + write для совместимости со старым API.
+        """
+        prepared = self.prepare(meta)
+        return self.write(
+            prepared,
+            meta=meta,
+            file=file,
+            catalog=catalog,
+            cat_type=cat_type,
+        )
 
     def _resolve_author(
         self,
@@ -268,98 +428,3 @@ class BookWriter:
             path=file.rel_path, filename=file.filename
         ).update(avail=2)
         return updated > 0
-
-    def save_book(
-        self,
-        meta: BookMetadata,
-        *,
-        file: FileSpec,
-        catalog: Catalog,
-        cat_type: int,
-    ) -> WriteOutcome:
-        """Сохранение книги и установление связей (design §2.1)."""
-        from opds_catalog.utils import p
-
-        # SEC-03: Нормализация данных и защита от DoS/ошибок БД
-        # 1. Фолбэк для заголовка (если пуст -> имя файла)
-        title = (meta.title or "").strip() or file.filename
-
-        # 2. Принудительное усечение и очистка от символов вне BMP
-        norm_title = p(title, SIZE_BOOK_TITLE)
-        norm_annotation = p(meta.annotation or "", 10000)
-        norm_docdate = p(meta.docdate or "", 32)
-        norm_lang = p(meta.lang or "", 16)
-        norm_format = p(file.extension or "", 8)
-
-        # Идемпотентность по (path, filename)
-        try:
-            book = Book.objects.get(path=file.rel_path, filename=file.filename)
-            book.avail = 2
-            # Обновляем поля, чтобы в БД всегда были нормализованные данные
-            book.title = norm_title
-            book.annotation = norm_annotation
-            book.docdate = norm_docdate
-            book.lang = norm_lang
-            book.format = norm_format
-            book.save()
-            # Связи не пересоздаются при нахождении книги
-            return WriteOutcome(
-                book=book,
-                created=False,
-                authors_linked=0,
-                genres_linked=0,
-                series_linked=0,
-            )
-        except Book.DoesNotExist:
-            # Создание новой книги с нормализованными данными
-            book = Book.objects.create(
-                path=file.rel_path,
-                filename=file.filename,
-                title=norm_title,
-                search_title=norm_title.upper(),
-                avail=2,
-                catalog=catalog,
-                cat_type=cat_type,
-                filesize=file.file_size,
-                format=norm_format,
-                docdate=norm_docdate,
-                lang=norm_lang,
-                lang_code=getlangcode(norm_title),
-                annotation=norm_annotation,
-            )
-
-        # Используем единый канон нормализации для авторов
-        authors_linked = 0
-        for a_meta in meta.authors:
-            author = self._resolve_author(a_meta)
-            if author is None:
-                # Автор не создан (пустое имя) — пропускаем
-                continue
-            book.authors.add(author)
-            authors_linked += 1
-
-        # Связи с жанрами
-        genres_linked = 0
-        for g_name in meta.genres:
-            genre = self._resolve_genre(g_name)
-            book.genres.add(genre)
-            genres_linked += 1
-
-        # Связи с сериями
-        series_linked = 0
-        for s_meta in meta.series:
-            series = self._resolve_series(s_meta.name)
-            # Используем get_or_create для связи с серией, чтобы сохранить ser_no
-
-            bseries.objects.get_or_create(
-                book=book, ser=series, defaults={"ser_no": s_meta.series_no}
-            )
-            series_linked += 1
-
-        return WriteOutcome(
-            book=book,
-            created=True,
-            authors_linked=authors_linked,
-            genres_linked=genres_linked,
-            series_linked=series_linked,
-        )

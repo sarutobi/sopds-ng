@@ -6,9 +6,44 @@
       "search_full_name": "AUTHOR"
     },
     {
+      "full_name": "АААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААА",
+      "lang_code": "1",
+      "search_full_name": "АААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААААА"
+    },
+    {
+      "full_name": "Автор 1",
+      "lang_code": "1",
+      "search_full_name": "1 АВТОР"
+    },
+    {
+      "full_name": "Автор 2",
+      "lang_code": "1",
+      "search_full_name": "2 АВТОР"
+    },
+    {
+      "full_name": "Автор_!@#",
+      "lang_code": "1",
+      "search_full_name": "АВТОР_!@#"
+    },
+    {
+      "full_name": "И.О.",
+      "lang_code": "1",
+      "search_full_name": "И.О."
+    },
+    {
       "full_name": "Иванов, Иван",
       "lang_code": "1",
       "search_full_name": "ИВАНОВ ИВАН"
+    },
+    {
+      "full_name": "Пушкин",
+      "lang_code": "1",
+      "search_full_name": "ПУШКИН"
+    },
+    {
+      "full_name": "фон Бисмарк",
+      "lang_code": "1",
+      "search_full_name": "БИСМАРК ФОН"
     }
   ],
   "bauthors": [
@@ -106,9 +141,30 @@
       "genre": "genre",
       "section": "Unknown genre",
       "subsection": "genre"
+    },
+    {
+      "genre": "детектив",
+      "section": "Unknown genre",
+      "subsection": "детектив"
+    },
+    {
+      "genre": "фантастика",
+      "section": "Unknown genre",
+      "subsection": "фантастика"
     }
   ],
-  "series": [],
+  "series": [
+    {
+      "lang_code": "1",
+      "search_ser": "СЕРИЯ 1",
+      "ser": "Серия 1"
+    },
+    {
+      "lang_code": "1",
+      "search_ser": "СЕРИЯ 2",
+      "ser": "Серия 2"
+    }
+  ],
   "stats": {
     "bad_books": 0,
     "books_added": 2,

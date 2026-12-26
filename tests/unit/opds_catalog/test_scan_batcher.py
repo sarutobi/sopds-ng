@@ -16,7 +16,12 @@ from opds_catalog.config import catalog_config
 from opds_catalog.constants import CAT_NORMAL
 from opds_catalog.models import Book, Catalog
 from opds_catalog.services import scan_batcher as scan_batcher_module
-from opds_catalog.services.book_writer import BookWriter, FileSpec, WriteOutcome
+from opds_catalog.services.book_writer import (
+    BookWriter,
+    FileSpec,
+    PreparedBook,
+    WriteOutcome,
+)
 from opds_catalog.services.scan_batcher import (
     SCAN_TX_BATCH_SIZE_DEFAULT,
     SCAN_TX_BATCH_SIZE_MAX,
@@ -27,16 +32,33 @@ from opds_catalog.services.scan_batcher import (
 
 
 class RecordingWriter:
-    """Фейковый writer: записывает вызовы, не обращается к БД."""
+    """Фейковый writer: записывает вызовы, не обращается к БД.
+
+    Реализует контракт BookWriter T2: ``prepare`` (фаза 1, autocommit)
+    и ``write`` (фаза 2, внутри atomic пачки).
+    """
 
     def __init__(self, fail_filenames=()):
         self.calls = []
+        self.prepare_calls = []
         self.fail_filenames = set(fail_filenames)
 
-    def save_book(self, meta, *, file, catalog, cat_type):
+    def prepare(self, meta):
+        """Фаза 1: резолв справочников (autocommit, вне atomic)."""
+        self.prepare_calls.append(
+            {
+                "meta": meta,
+                "in_atomic": connection.in_atomic_block,
+            }
+        )
+        return PreparedBook(authors=[], genres=[], series=[])
+
+    def write(self, prepared, *, meta, file, catalog, cat_type):
+        """Фаза 2: запись книги (внутри atomic пачки)."""
         self.calls.append(
             {
                 "meta": meta,
+                "prepared": prepared,
                 "file": file,
                 "catalog": catalog,
                 "cat_type": cat_type,
@@ -51,6 +73,17 @@ class RecordingWriter:
             authors_linked=0,
             genres_linked=0,
             series_linked=0,
+        )
+
+    def save_book(self, meta, *, file, catalog, cat_type):
+        """Legacy-совместимость: prepare + write."""
+        prepared = self.prepare(meta)
+        return self.write(
+            prepared,
+            meta=meta,
+            file=file,
+            catalog=catalog,
+            cat_type=cat_type,
         )
 
 
@@ -121,6 +154,7 @@ class TestScanBatcherBuffering:
         add_book(batcher, "a.fb2")
         add_book(batcher, "b.fb2")
         assert writer.calls == []
+        # Фаза 1 (prepare) в add — вне atomic; atomic не открывался.
         assert atomic_entries == []
 
         results = add_book(batcher, "c.fb2")
@@ -129,7 +163,8 @@ class TestScanBatcherBuffering:
         assert all(r.error is None and r.outcome is not None for r in results)
         assert len(writer.calls) == 3
         assert all(call["in_atomic"] for call in writer.calls)
-        assert len(atomic_entries) == 1
+        # T2: 1 atomic пачки + 3 savepoint (по книге) = 4 входа.
+        assert len(atomic_entries) == 4
         assert not connection.in_atomic_block
         assert batcher.pending_count == 0
         assert batcher.flushed_count == 3
@@ -198,7 +233,12 @@ class TestScanBatcherBuffering:
         assert batcher.pending_count == 0
         assert batcher.total_added == 5
 
-    def test_batch_rollback_marks_all_entries_failed(self, logger):
+    def test_batch_rollback_only_failed_book(self, logger):
+        """T2: битая книга откатывается к savepoint, пачка продолжает.
+
+        Семантика T2: при ошибке записи одной книги она откатывается
+        к своему savepoint, остальные книги пачки коммитятся.
+        """
         writer = RecordingWriter(fail_filenames={"b.fb2"})
         batcher = ScanBatcher(writer, batch_size=3, logger=logger)
 
@@ -207,11 +247,15 @@ class TestScanBatcherBuffering:
         results = add_book(batcher, "c.fb2")
 
         assert len(results) == 3
-        assert all(r.outcome is None and r.error is not None for r in results)
+        # a.fb2 и c.fb2 — успешны, b.fb2 — ошибка (savepoint rollback).
+        assert results[0].error is None and results[0].outcome is not None
+        assert results[1].outcome is None and results[1].error is not None
+        assert results[2].error is None and results[2].outcome is not None
         assert batcher.pending_count == 0
-        assert batcher.flushed_count == 0
+        # Счётчик успешных записей — только успешные книги.
+        assert batcher.flushed_count == 2
 
-        # Батчер пригоден для следующей пачки после отката.
+        # Батчер пригоден для следующей пачки после savepoint-отката.
         assert add_book(batcher, "d.fb2") == []
         assert batcher.pending_count == 1
 
