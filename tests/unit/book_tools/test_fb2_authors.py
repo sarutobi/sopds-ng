@@ -51,7 +51,9 @@ class TestFB2AuthorStructuredData:
         assert author.first_name == "Иван"
         assert author.middle_name == "Иванович"
         assert author.last_name == "Петров"
-        assert author.full_name == "Петров Иван Иванович"  # было: "Иван Иванович Петров"
+        assert (
+            author.full_name == "Петров Иван Иванович"
+        )  # было: "Иван Иванович Петров"
 
     def test_read_initials_only(self):
         """Только initials → автор БОЛЬШЕ не отбрасывается, full_name = initials."""
@@ -201,7 +203,9 @@ class TestFB2AuthorStructuredData:
         assert author.first_name == "Иван"
         assert author.middle_name == "Иванович"
         assert author.last_name == "Петров"
-        assert author.full_name == "Петров Иван Иванович"  # было: "Иван Иванович Петров"
+        assert (
+            author.full_name == "Петров Иван Иванович"
+        )  # было: "Иван Иванович Петров"
 
     def test_empty_author_no_tags(self):
         """Пустой тег <author></author> → запись не создаётся."""

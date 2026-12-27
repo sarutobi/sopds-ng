@@ -63,7 +63,9 @@ class TestInpxAdapterAuthors:
         assert author.last_name == "Иванов"
         assert author.first_name == "Иван"
         assert author.middle_name == "Иванович"
-        assert author.full_name == "Иванов Иван Иванович"  # было: "Иванов, Иван, Иванович"
+        assert (
+            author.full_name == "Иванов Иван Иванович"
+        )  # было: "Иванов, Иван, Иванович"
 
     def test_structured_last_first(self):
         """«Фам, Имя» → last/first, middle пустой, full_name — генерация."""
