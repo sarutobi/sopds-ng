@@ -1,0 +1,49 @@
+# Задача 4.6 (UBM шаг 4, DoD) — лог
+
+Дата: 2026-12-27 (MSK). Исполнитель: sdd-analyst (оркестратор). Ветка: dev.
+
+## DoD-чеклист (tasks.md, Task 4.6)
+
+- [x] `just test` exit 0 — 606 passed, 0 failed (итоговое состояние после 03647a96)
+- [x] `just typecheck` — Success: no issues found in 101 source files
+- [x] `just lint` — All checks passed!
+- [x] `just benchmark` ≤ 5% — см. ниже
+- [x] Коммит: `refactor: единый формат автора — динамическая генерация full_name (ADR-019)` — этот коммит
+- [x] `spec.json` — phase=implemented, revision rev 7 (docs-репо)
+- [ ] D2 ПОЛНЫЙ ПЕРЕСКАН — действие пользователя (ОЖИДАЕТСЯ): очистка БД → рескан
+
+## Бенчмарк (REQ-NF-03, ≤ 5% к бейзлайну)
+
+Официальная методология T7 (SOPDS_BENCH_BOOKS=10000, post-ADR-019, 2026-12-27 18:15 UTC):
+
+- Batched first: 18.2914s / 120183 queries
+- Официальный бейзлайн T7 (pre-ADR-019, 2026-12-27 06:36 UTC): 18.1762s / 120098 queries
+- Дельта: +0.63% по времени, +0.07% по запросам → ≤ 5% ВЫПОЛНЕНО
+- Вердикт A/B: OK (≤+10%); повторный parity: 17.6923s vs 17.7022s (T7)
+
+Dev-прогоны (100 книг — шумные по заключению T7):
+
+- batched-first 0.1469–0.1511s vs прогоны предыдущего дня (2026-12-26, pre-ADR-019)
+  0.1495–0.1539s — в диапазоне, деградации нет
+- Число запросов константно внутри harness (1355 во всех прогонах) — ADR-019 не
+  добавляет новых DB-операций
+- Вердикты DEGRADED (+11.3% / +14.0%) в 100-книжных записях — first-run шум
+  A/B-harness (T7: «вердикты скакали DEGRADED/OK» на 100/1000; повторные прогоны
+  паритет +2.2%)
+
+## Коммиты шага 4 (f80ba11f..03647a96)
+
+- f80ba11f refactor(book_tools): единый Author DTO — динамическая генерация full_name + parse_author_name (ADR-019) — задача 4.1
+- 27b87235 chore: formatting polish UBM 4.1 (trailing newlines, ruff format assert) — задача 4.1
+- 17306b95 refactor(inpx_adapter): миграция на parse_author_name вместо своего сплита (UBM 4.2) — задача 4.2
+- 525eb8ea fix(book_writer): фолбэк-сплит по всем запятым — запятой нет в search_full_name (UBM 4.3) — задача 4.3
+- e4b02e5e refactor(book_writer): удаление мёртвых str/legacy-веток _resolve_author — только Author DTO (чистка ADR-019)
+- ac7fe6cf fix: warmup авторов по search_full_name без ре-нормализации (ADR-019 §5) — задача 4.4
+- 03647a96 test: явная регенерация characterization-бейзлайнов (UBM 4.5) — задача 4.5
+
+## Вывод
+
+Шаг 4 (rev 1.1.0, ADR-019 «единый формат автора») имплементирован и верифицирован:
+полный регресс зелёный (606 passed), quality-gates пройдены, производительность в
+пределах ≤ 5% к бейзлайну (+0.63% по официальной методологии). Остаётся D2 —
+полный перескан библиотеки пользователем (очистка БД → рескан).
