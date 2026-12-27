@@ -304,38 +304,22 @@ class BookWriter:
 
     def _resolve_author(
         self,
-        author_meta: Author | str,
+        author_meta: Author,
     ) -> AuthorModel | None:
         """Резолвер автора: канон REQ-BW-08 -> кэш -> БД -> create.
 
-        Принимает структурированный ``Author`` (единый DTO), строку ``full_name``
-        или legacy-``AuthorMetadata`` (до шага 3, REQ-UM-06).
+        Принимает структурированный ``Author`` (единый DTO).
 
         Канон (REQ-BW-08):
         1. last_name непустой → ключ = «Фамилия Имя Отчество».upper()
         2. last_name пуст, initials непустой → ключ = initials.upper() (БЕЗ перестановки)
         3. иначе (структурированных полей нет) → fallback: текущая эвристика по full_name
         """
-        if isinstance(author_meta, str):
-            full_name = author_meta
-            last_name = ""
-            first_name = ""
-            middle_name = ""
-            initials = ""
-        elif hasattr(author_meta, "last_name"):
-            # Единый DTO book_tools.dto.Author (структурные поля)
-            full_name = author_meta.full_name
-            last_name = author_meta.last_name
-            first_name = author_meta.first_name
-            middle_name = author_meta.middle_name
-            initials = author_meta.initials
-        else:
-            # Legacy-совместимость: объект только с full_name (без структурных полей)
-            full_name = author_meta.full_name
-            last_name = ""
-            first_name = ""
-            middle_name = ""
-            initials = ""
+        full_name = author_meta.full_name
+        last_name = author_meta.last_name
+        first_name = author_meta.first_name
+        middle_name = author_meta.middle_name
+        initials = author_meta.initials
 
         # Канон REQ-BW-08: ключ из структурных данных
         if last_name:

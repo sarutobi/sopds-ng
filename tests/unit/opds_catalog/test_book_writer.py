@@ -124,10 +124,12 @@ def test_normalize_string_with_comma_no_reorder(db):
 
 
 @pytest.mark.django_db
-def test_resolve_author_str_fallback_search_key(db):
-    """ADR-019: _resolve_author с str — ключ search_full_name без запятых.
+def test_resolve_author_fallback_search_key(db):
+    """ADR-019: ключ search_full_name без запятых (фолбэк _normalize_string).
 
     Проверяет acceptance-критерий: сплит по ВСЕМ запятым в фолбэке.
+    Вход — Author DTO без структурных полей (имя с запятыми приходит в raw),
+    так как BookMetadata.authors типизирован Sequence[Author].
     """
     writer = BookWriter()
 
@@ -140,10 +142,11 @@ def test_resolve_author_str_fallback_search_key(db):
         file_size=1024,
     )
 
-    # Передаём строку как автора (legacy path)
+    # Author без структурных полей — имя с запятыми в raw,
+    # full_name = raw → ключ вычисляется фолбэком _normalize_string
     meta = BookMetadata(
         title="Test",
-        authors=["Белавина,Нонна,Сергеевна"],
+        authors=[AuthorDTO(raw="Белавина,Нонна,Сергеевна")],
     )
 
     outcome = writer.save_book(meta, file=file_spec, catalog=catalog, cat_type=1)
