@@ -105,7 +105,8 @@ class BookWriter:
             # Решение D-2: фамилия в начало. Вход "Имя Фам" (без запятой) или
             # "Фам, Имя" (с запятой) — в обоих случаях результат "Фам Имя".
             if "," in normalized:
-                parts = [p.strip() for p in normalized.split(",", 1)]
+                # Сплит по ВСЕМ запятым (ADR-019) — запятая не попадает в ключ
+                parts = [p.strip() for p in normalized.split(",")]
                 normalized = " ".join(p for p in parts if p)
             else:
                 words = normalized.split()

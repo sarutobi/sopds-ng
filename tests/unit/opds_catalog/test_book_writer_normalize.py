@@ -26,6 +26,17 @@ class TestNormalizeAuthor:
         """«Фам, Имя» (с запятой) → без запятой, пробел, UPPER."""
         assert _writer()._normalize_string("Иванов, Иван", "author") == "ИВАНОВ ИВАН"
 
+    def test_multiple_commas(self):
+        """«Белавина,Нонна,Сергеевна» → БЕЛАВИНА НОННА СЕРГЕЕВНА (ADR-019)."""
+        assert (
+            _writer()._normalize_string("Белавина,Нонна,Сергеевна", "author")
+            == "БЕЛАВИНА НОННА СЕРГЕЕВНА"
+        )
+
+    def test_comma_with_spaces(self):
+        """«Иванов , Иван » → ИВАНОВ ИВАН (пробелы вокруг запятой схлопнуты)."""
+        assert _writer()._normalize_string("Иванов , Иван ", "author") == "ИВАНОВ ИВАН"
+
     def test_single_word(self):
         """Одно слово (только фамилия) → UPPER без изменений."""
         assert _writer()._normalize_string("Пушкин", "author") == "ПУШКИН"
