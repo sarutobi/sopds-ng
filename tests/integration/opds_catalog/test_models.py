@@ -4,6 +4,7 @@ import pytest
 
 from opds_catalog import models
 from opds_catalog.models import (
+    Book,
     Counter,
     bauthor,
     bgenre,
@@ -148,3 +149,34 @@ class TestCounter:
         """После обновления get_lastscan возвращает не None."""
         lastscan = Counter.objects.get_lastscan()
         assert lastscan is not None
+
+    def test_refresh_books_updates_only_books(
+        self, book_with_relations, update_counters
+    ):
+        """refresh_books обновляет только books-счётчик, остальные не трогает."""
+        # Изначально все счётчики = 1 (после update_counters)
+        assert Counter.objects.get_counter(models.counter_allbooks) == 1
+        assert Counter.objects.get_counter(models.counter_allauthors) == 1
+
+        # Создаём ещё одну книгу (новая запись в БД)
+        Book.objects.create(
+            filename="second.fb2",
+            path="/books",
+            filesize=1024,
+            format="fb2",
+            catalog=book_with_relations.catalog,
+            cat_type=0,
+            docdate="2023-01-01",
+            lang="ru",
+            title="Second Book",
+            search_title="SECOND BOOK",
+            annotation="",
+            avail=2,
+        )
+
+        # refresh_books должен обновить только books
+        Counter.objects.refresh_books()
+
+        # books обновился, остальные — нет
+        assert Counter.objects.get_counter(models.counter_allbooks) == 2
+        assert Counter.objects.get_counter(models.counter_allauthors) == 1

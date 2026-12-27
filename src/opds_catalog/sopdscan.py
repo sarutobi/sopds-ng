@@ -11,6 +11,7 @@ from book_tools.format import create_bookfile
 from opds_catalog import inpx_parser
 from opds_catalog.config import catalog_config
 from opds_catalog.constants import CAT_INP, CAT_INPX, CAT_NORMAL, CAT_ZIP
+from opds_catalog.models import Counter
 from opds_catalog.services import scanner
 from opds_catalog.services.book_writer import BookWriter, FileSpec
 from opds_catalog.services.inpx_adapter import to_book_metadata
@@ -18,9 +19,14 @@ from opds_catalog.services.scan_batcher import FlushResult, ScanBatcher
 from opds_catalog.services.scan_errors import QuarantineEntry, ScanFatalError
 from opds_catalog.utils import safe_log_str
 
+#: Интервал троттлинга обновления вспомогательных счётчиков (авторы, серии,
+#: жанры, каталоги) в процессе скана. Books-счётчик обновляется на каждом
+#: flush без троттлинга (дешёвый точечный COUNT).
+COUNTER_REFRESH_INTERVAL_SEC = 30.0
+
 
 class opdsScanner:
-    def __init__(self, logger=None):
+    def __init__(self, logger=None, counter_interval=COUNTER_REFRESH_INTERVAL_SEC):
         if logger:
             self.logger = logger
         else:
@@ -29,6 +35,11 @@ class opdsScanner:
         # Батчер транзакций скана (DEBT-CAT-06, T1): записи книг пишутся
         # пачками, каждая пачка — в отдельной transaction.atomic().
         self.batcher = ScanBatcher(self.writer, logger=self.logger)
+        # Троттлинг обновления вспомогательных счётчиков (авторы, серии,
+        # жанры, каталоги): books-счётчик обновляется на каждом flush,
+        # остальные — не чаще чем раз в counter_interval секунд.
+        self._counter_interval = counter_interval
+        self._last_counters_refresh = 0.0
         self.init_stats()
 
     def init_stats(self) -> None:
@@ -105,7 +116,14 @@ class opdsScanner:
 
         T4-fix: записи с error != None уже в quarantine через drain_quarantine()
         и не добавляются сюда повторно (однократность учёта).
+
+        После успешной записи пачки обновляет счётчики в таблице Counter:
+        - books-счётчик — на каждом flush (точный COUNT, дёшево);
+        - остальные счётчики (авторы, серии, жанры, каталоги) — с троттлингом
+          по времени (COUNTER_REFRESH_INTERVAL_SEC), чтобы не гонять тяжёлые
+          COUNT на каждой пачке из 1000+ книг.
         """
+        has_written = False
         for result in results:
             if result.error is not None:
                 # T4-fix: ошибка уже в quarantine через drain_quarantine(),
@@ -119,6 +137,7 @@ class opdsScanner:
                 continue
             if outcome.created:
                 self.books_added += 1
+                has_written = True
                 if result.pending.cat_type != CAT_NORMAL:
                     self.books_in_archives += 1
                 self.logger.info(
@@ -129,6 +148,34 @@ class opdsScanner:
                 self.logger.info(
                     f"Book {safe_log_str(result.pending.file.filename)} already in database."
                 )
+
+        # Обновление счётчиков после успешной записи новых книг пачки.
+        # Skipped-книги (уже в БД) не меняют количество — счётчик не трогаем.
+        if has_written:
+            self._refresh_counters()
+
+    def _refresh_counters(self) -> None:
+        """Обновляет счётчики в таблице Counter после записи пачки.
+
+        Books-счётчик обновляется всегда (точный COUNT, дёшево).
+        Остальные счётчики (авторы, серии, жанры, каталоги) — с троттлингом
+        по времени (COUNTER_REFRESH_INTERVAL_SEC), чтобы не гонять тяжёлые
+        COUNT на каждой пачке.
+
+        Ошибка обновления не роняет скан (warn в лог).
+        """
+        try:
+            # Books-счётчик — всегда (точный COUNT по индексированной таблице).
+            Counter.objects.refresh_books()
+
+            # Остальные счётчики — с троттлингом по времени.
+            now = time.time()
+            if now - self._last_counters_refresh >= self._counter_interval:
+                Counter.objects.update_known_counters()
+                self._last_counters_refresh = now
+        except Exception as err:
+            # Ошибка обновления счётчиков не должна ронять скан.
+            self.logger.warning(f"Failed to refresh counters: {err}")
 
     def flush(self) -> list[FlushResult]:
         """Сбрасывает накопленный буфер батчера в БД и обновляет статистику.
@@ -251,6 +298,14 @@ class opdsScanner:
         self.write_quarantine_log()
 
         self.books_deleted = scanner.books_del_phisical()
+
+        # После удаления недоступных книг — финальный принудительный пересчёт
+        # всех счётчиков: books-счётчик мог остаться завышенным (троттлинг
+        # не сработал после последней пачки), остальные — устарели.
+        try:
+            Counter.objects.update_known_counters()
+        except Exception as err:
+            self.logger.warning(f"Failed to refresh counters after deletion: {err}")
 
         self.log_stats()
 

@@ -111,6 +111,10 @@ class Command(BaseCommand):
         # на весь scan_all больше нет.
         scanner.scan_all()
         self.logger.debug("Updating library statistics")
+        # Счётчики уже обновлены в процессе скана (после каждой пачки)
+        # и финально после удаления недоступных книг в scan_all.
+        # Оставленный вызов update_known_counters() здесь — резервный
+        # на случай, если scan_all завершился аварийно до финального flush.
         Counter.objects.update_known_counters()
         self.logger.debug("Releasing lock")
         self.scan_is_active = False

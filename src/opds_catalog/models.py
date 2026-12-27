@@ -229,6 +229,15 @@ class CounterManager(models.Manager):
         self.update(counter_allgenres, Genre.objects.all().count())
         self.update(counter_allseries, Series.objects.all().count())
 
+    def refresh_books(self):
+        """Точечное обновление счётчика книг (дешевле update_known_counters).
+
+        Используется в процессе скана для обновления только books-счётчика
+        после каждой записанной пачки. Остальные счётчики (авторы, серии,
+        жанры, каталоги) обновляются с троттлингом в вызывающем коде.
+        """
+        self.update(counter_allbooks, Book.objects.all().count())
+
     def get_counter(self, counter_name):
         try:
             counter = self.get(name=counter_name).value
