@@ -47,25 +47,21 @@ class DuplicatesService:
         :returns: QuerySet книг-дублей (без учёта текущей).
         """
         try:
-            book = Book.objects.only("title", "lang").get(id=book_id)
+            # Контракт: search_title хранится в верхнем регистре (book_writer.py:236).
+            # Фильтр по search_title даёт btree index lookup вместо seq scan.
+            book = Book.objects.only("title", "lang", "search_title").get(id=book_id)
         except Book.DoesNotExist:
             return Book.objects.none()
 
         target_authors = set(book.authors.values_list("search_full_name", flat=True))
         target_lang = book.lang or ""
 
-        candidates = (
-            Book.objects.filter(lang=target_lang)
-            .exclude(id=book_id)
-            .prefetch_related("authors")
-        )
+        candidates = Book.objects.filter(
+            lang=target_lang, search_title=book.search_title
+        ).exclude(id=book_id)
 
         ids = []
         for candidate in candidates:
-            if (candidate.title or "").lower().strip() != (
-                book.title or ""
-            ).lower().strip():
-                continue
             cand_authors = set(
                 candidate.authors.values_list("search_full_name", flat=True)
             )
@@ -91,27 +87,26 @@ class DuplicatesService:
             return {}
 
         target_books = list(
-            Book.objects.filter(id__in=book_ids).prefetch_related("authors")
+            Book.objects.filter(id__in=book_ids)
+            .only("id", "title", "lang", "search_title")
+            .prefetch_related("authors")
         )
         if not target_books:
             return {}
 
-        # Загружаем потенциальных дублей по title (iexact) и lang за один запрос.
+        # Загружаем потенциальных дублей по search_title (contract: upper()) и lang
+        # за один запрос. Фильтр по search_title использует btree-индекс.
         from django.db.models import Q
 
         query = Q()
         for book in target_books:
-            query |= Q(title__iexact=book.title or "", lang=book.lang or "")
+            query |= Q(search_title=book.search_title, lang=book.lang or "")
 
-        candidates = list(
-            Book.objects.filter(query)
-            .exclude(id__in=book_ids)
-            .prefetch_related("authors")
-        )
+        candidates = list(Book.objects.filter(query).exclude(id__in=book_ids))
 
         candidates_by_key: dict[tuple[str, str], list[Book]] = {}
         for cand in candidates:
-            key = ((cand.title or "").lower().strip(), cand.lang or "")
+            key = (cand.search_title, cand.lang or "")
             candidates_by_key.setdefault(key, []).append(cand)
 
         result: dict[int, int] = {}
@@ -119,7 +114,7 @@ class DuplicatesService:
             target_authors = set(
                 book.authors.values_list("search_full_name", flat=True)
             )
-            key = ((book.title or "").lower().strip(), book.lang or "")
+            key = (book.search_title, book.lang or "")
             for cand in candidates_by_key.get(key, []):
                 cand_authors = set(
                     cand.authors.values_list("search_full_name", flat=True)

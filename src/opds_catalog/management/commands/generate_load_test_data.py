@@ -308,7 +308,8 @@ class Command(BaseCommand):
             for j in range(current_batch):
                 idx = existing_book_count + processed + j
                 title = _make_book_title(idx)
-                search_title = title.lower()
+                # Контракт: search_title = title.upper() (см. book_writer.py:236)
+                search_title = title.upper()
                 fmt = random.choice(FORMATS)
 
                 book_objs.append(
