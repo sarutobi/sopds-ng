@@ -14,9 +14,11 @@ class DbSnapshotSource:
 
     def authors(self) -> Iterable[tuple[str, Author]]:
         """Возвращает пары (канонический_ключ, объект_автора)."""
+        # search_full_name — канонический ключ (UPPER, без запятых,
+        # ≤ SIZE_AUTHOR_NAME, db_index): совпадает с ключом резолва в BookWriter.
         # Используем iterator(), чтобы избежать загрузки всей таблицы в память
         return (
-            (a.full_name, a) for a in Author.objects.all().iterator(chunk_size=2000)
+            (a.search_full_name, a) for a in Author.objects.all().iterator(chunk_size=2000)
         )
 
     def genres(self) -> Iterable[tuple[str, Genre]]:

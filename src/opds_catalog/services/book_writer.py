@@ -142,9 +142,15 @@ class BookWriter:
         if source is None:
             return
 
-        # Заполнение кэша авторов
+        # Заполнение кэша авторов.
+        # Ключ кладётся КАК ЕСТЬ (без _cache_key/_normalize_string):
+        # source.authors() возвращает search_full_name — уже канонический ключ
+        # (UPPER, фамилия первой). Ре-нормализация переставила бы слова обратно
+        # и дала промах кэша (N+1 SELECT) либо перепутанные ключи (ADR-019 §5).
         for key, author in source.authors():
-            self._authors[self._cache_key(key, "author")] = author
+            if not key:
+                continue  # legacy-строки с пустым search_full_name
+            self._authors[key[:SIZE_AUTHOR_NAME]] = author
 
         # Заполнение кэша жанров
         for key, genre in source.genres():

@@ -110,3 +110,59 @@ def test_warmup_idempotency(db):
 
     writer.warmup(source)
     assert len(writer._authors) == first_cache_size
+
+
+@pytest.mark.django_db
+def test_warmup_cache_hit_for_inpx_author(db):
+    """Warmup кладёт search_full_name в кэш → резолв структурированного автора — кэш-хит (0 SELECT).
+
+    Bug ADR-019 §5: source.authors() возвращал full_name («Белан Ольга»), а
+    warmup прогонял его через _normalize_string → «ОЛЬГА БЕЛАН» (перестановка).
+    Резолв для того же автора вычисляет «БЕЛАН ОЛЬГА» → промах кэша → N+1 SELECT.
+    """
+    author = Author.objects.create(
+        full_name="Белан Ольга", search_full_name="БЕЛАН ОЛЬГА"
+    )
+
+    writer = BookWriter()
+    writer.warmup(DbSnapshotSource())
+
+    with QueryCounter() as qc:
+        prepared = writer.prepare(
+            BookMetadata(authors=[AuthorDTO(last_name="Белан", first_name="Ольга")])
+        )
+
+    assert len(prepared.authors) == 1
+    assert prepared.authors[0].pk == author.pk
+    # Кэш-хит: ни одного SELECT при резолве автора
+    assert qc.count == 0
+
+
+@pytest.mark.django_db
+def test_warmup_no_cross_binding_on_swapped_names(db):
+    """Warmup не перепутывает ключи при «перевёрнутых» именах (ADR-019 §5).
+
+    A: full_name «Белан Ольга» (search «БЕЛАН ОЛЬГА»),
+    B: full_name «Ольга Белан» (search «ОЛЬГА БЕЛАН», фамилия — «Ольга»).
+    Резолв структурированного (last=«Ольга», first=«Белан») должен вернуть B.
+    На бажном коде ключи кэша перепутаны → резолв вернул бы A.
+    """
+    Author.objects.create(
+        full_name="Белан Ольга", search_full_name="БЕЛАН ОЛЬГА"
+    )
+    b = Author.objects.create(
+        full_name="Ольга Белан", search_full_name="ОЛЬГА БЕЛАН"
+    )
+
+    writer = BookWriter()
+    writer.warmup(DbSnapshotSource())
+
+    with QueryCounter() as qc:
+        prepared = writer.prepare(
+            BookMetadata(authors=[AuthorDTO(last_name="Ольга", first_name="Белан")])
+        )
+
+    assert len(prepared.authors) == 1
+    assert prepared.authors[0].pk == b.pk
+    # Кэш-хит: ни одного SELECT при резолве автора
+    assert qc.count == 0
