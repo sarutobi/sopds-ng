@@ -87,6 +87,15 @@ class TestInpxAdapterAuthors:
         assert author.middle_name == "Николаевич фон"
         assert author.full_name == "Петров Алексей Николаевич фон"
 
+    def test_structured_raw_empty(self):
+        """Structured-случай → raw пустой: BookWriter читает только full_name (ADR-019 §2)."""
+        meta = to_book_metadata(_raw(["Иванов, Иван, Иванович"]), "book.zip")
+
+        author = meta.authors[0]
+        assert author.raw == ""
+        assert author.last_name == "Иванов"
+        assert author.full_name == "Иванов Иван Иванович"
+
     def test_no_comma_full_name_only(self):
         """Без запятой → raw-only: raw=строка, full_name из raw (ADR-019)."""
         meta = to_book_metadata(_raw(["Иванов Иван"]), "book.zip")

@@ -1,6 +1,6 @@
 """Адаптер для преобразования сырых данных INPX в унифицированные метаданные книги."""
 
-from book_tools.dto import Author, BookMetadata, Series
+from book_tools.dto import Author, BookMetadata, Series, parse_author_name
 from opds_catalog.inpx_parser import (
     sAuthor,
     sDate,
@@ -25,24 +25,9 @@ def to_book_metadata(raw_data: dict, rel_path: str) -> BookMetadata:
     authors: list[Author] = []
     for raw_name in authors_raw:
         name = raw_name.strip()
-        if not name:
-            # Пустое или состоящее из пробелов значение — автор не создаётся
-            continue
-        if "," in name:
-            # Свой сплит по запятым — НЕ менять (это задача 4.2).
-            # full_name убираем; полная строка уходит в raw.
-            parts = [part.strip() for part in name.split(",")]
-            authors.append(
-                Author(
-                    raw=name,
-                    last_name=parts[0],
-                    first_name=parts[1] if len(parts) > 1 else "",
-                    middle_name=" ".join(parts[2:]) if len(parts) > 2 else "",
-                )
-            )
-        else:
-            # Без запятой: порядок слов неизвестен — только raw
-            authors.append(Author(raw=name))
+        author = parse_author_name(name)
+        if author.last_name or author.first_name or author.middle_name or author.raw:
+            authors.append(author)
 
     # Жанры
     genres_raw = raw_data.get(sGenre, [])
