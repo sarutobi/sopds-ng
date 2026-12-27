@@ -21,12 +21,17 @@
       "search_full_name": "АВТОР_!@#"
     },
     {
+      "full_name": "Бисмарк фон",
+      "lang_code": "1",
+      "search_full_name": "БИСМАРК ФОН"
+    },
+    {
       "full_name": "И.О.",
       "lang_code": "1",
       "search_full_name": "И.О."
     },
     {
-      "full_name": "Иванов, Иван",
+      "full_name": "Иванов Иван",
       "lang_code": "1",
       "search_full_name": "ИВАНОВ, ИВАН"
     },
@@ -34,11 +39,6 @@
       "full_name": "Пушкин",
       "lang_code": "1",
       "search_full_name": "ПУШКИН"
-    },
-    {
-      "full_name": "фон Бисмарк",
-      "lang_code": "1",
-      "search_full_name": "БИСМАРК ФОН"
     }
   ],
   "bauthors": [
@@ -67,15 +67,23 @@
       "book": "."
     },
     {
+      "author": "Бисмарк фон",
+      "book": "."
+    },
+    {
+      "author": "Бисмарк фон",
+      "book": "archive.zip"
+    },
+    {
       "author": "И.О.",
       "book": "."
     },
     {
-      "author": "Иванов, Иван",
+      "author": "Иванов Иван",
       "book": "."
     },
     {
-      "author": "Иванов, Иван",
+      "author": "Иванов Иван",
       "book": "archive.zip"
     },
     {
@@ -84,14 +92,6 @@
     },
     {
       "author": "Пушкин",
-      "book": "archive.zip"
-    },
-    {
-      "author": "фон Бисмарк",
-      "book": "."
-    },
-    {
-      "author": "фон Бисмарк",
       "book": "archive.zip"
     }
   ],

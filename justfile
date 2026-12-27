@@ -30,6 +30,12 @@ regenerate-baseline:
     UPDATE_RAWSCAN_BASELINE=1 just test tests/integration/opds_catalog/test_scanner_characterize_rawscan.py::test_characterize_rawscan_baseline
     @echo "Baseline regenerated. Review diff and commit it."
 
+# Явная регенерация INPX baseline (фиксированный артефакт)
+# Дефолтный `just test` НИКОГДА не пересоздаёт baseline.
+regenerate-inpx-baseline:
+    UPDATE_INPX_BASELINE=1 just test tests/integration/opds_catalog/test_scanner_characterize_inpx.py::test_characterize_inpx_baseline
+    @echo "INPX baseline regenerated. Review diff and commit it."
+
 # Run DB migrations
 migrate:
     just _run python src/manage.py migrate --skip-checks --no-input

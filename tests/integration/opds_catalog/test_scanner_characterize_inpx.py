@@ -1,6 +1,9 @@
 """Characterization-тест пути INPX.
 
 Фиксирует текущее поведение системы при обработке INPX-коллекций.
+Baseline — фиксированный артефакт: при его отсутствии тест ПАДАЕТ
+с явным сообщением и инструкцией по явной регенерации.
+Пересоздание baseline в дефолтном прогоне ЗАПРЕЩЕНО.
 """
 
 import json
@@ -16,6 +19,11 @@ from tests.fixtures.fixture_scanner_data import (
     make_inpx,
     scanner_boundary_cases,
 )
+
+
+def _update_baseline_requested() -> bool:
+    """Проверяет флаг явной регенерации baseline (переменная окружения)."""
+    return os.environ.get("UPDATE_INPX_BASELINE") == "1"
 
 
 @pytest.mark.django_db
@@ -64,10 +72,21 @@ def test_characterize_inpx_baseline(tmp_path, db, monkeypatch, scanner_boundary_
     # 4. Верификация
     snapshot_path = Path("tests/integration/opds_catalog/snapshots/inpx_baseline.json")
 
+    # Фиксированный baseline: при отсутствии — ПАДАЕМ, не skip и не recreate.
     if not snapshot_path.exists():
+        pytest.fail(
+            f"Baseline snapshot отсутствует: {snapshot_path}\n"
+            "Для явной регенерации запустите: just regenerate-inpx-baseline\n"
+            "Дефолтный тест НИКОГДА не пересоздаёт baseline."
+        )
+
+    # Явная регенерация (только по флагу UPDATE_INPX_BASELINE=1;
+    # проверяется ДО сравнения с baseline, чтобы регенерация не требовала
+    # совпадения со старым состоянием)
+    if _update_baseline_requested():
         save_snapshot(snapshot_path, snapshot)
         pytest.skip(
-            f"Baseline snapshot created at {snapshot_path}. Please review it and run again."
+            f"Baseline regenerated at {snapshot_path}. Review the diff and commit it."
         )
 
     with open(snapshot_path, "r", encoding="utf-8") as f:
