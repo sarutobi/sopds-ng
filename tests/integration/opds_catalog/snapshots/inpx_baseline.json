@@ -52,11 +52,19 @@
       "book": "collection.inpx/books/books.zip"
     },
     {
+      "author": "Author",
+      "book": "collection.inpx/books/books.zip"
+    },
+    {
       "author": "Иванов, Иван",
       "book": "collection.inpx/books/books.zip"
     }
   ],
   "bgenres": [
+    {
+      "book": "collection.inpx/books/books.zip",
+      "genre": "genre"
+    },
     {
       "book": "collection.inpx/books/books.zip",
       "genre": "genre"
@@ -73,7 +81,22 @@
       "cat_type": "3",
       "catalog": "collection.inpx/books/books.zip",
       "docdate": "2023-01-01",
-      "filename": "book",
+      "filename": "book.FB2",
+      "filesize": "1024",
+      "format": "FB2",
+      "lang": "ru",
+      "lang_code": "2",
+      "path": "collection.inpx/books/books.zip",
+      "search_title": "TEST BOOK",
+      "title": "Test Book"
+    },
+    {
+      "annotation": "",
+      "avail": "2",
+      "cat_type": "3",
+      "catalog": "collection.inpx/books/books.zip",
+      "docdate": "2023-01-01",
+      "filename": "book.fb2",
       "filesize": "1024",
       "format": "fb2",
       "lang": "ru",
@@ -88,7 +111,7 @@
       "cat_type": "3",
       "catalog": "collection.inpx/books/books.zip",
       "docdate": "2023-01-01",
-      "filename": "book_raw",
+      "filename": "book_raw.fb2",
       "filesize": "1024",
       "format": "fb2",
       "lang": "ru",
@@ -167,8 +190,8 @@
   ],
   "stats": {
     "bad_books": [],
-    "books_added": 2,
-    "books_in_archives": 2,
-    "books_skipped": 13
+    "books_added": 3,
+    "books_in_archives": 3,
+    "books_skipped": 12
   }
 }

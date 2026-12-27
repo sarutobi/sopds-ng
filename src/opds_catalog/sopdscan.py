@@ -299,7 +299,7 @@ class opdsScanner:
 
         file_spec = FileSpec(
             path=rel_path_current,
-            filename=meta_data[inpx_parser.sFile],
+            filename=f"{meta_data[inpx_parser.sFile]}.{meta_data[inpx_parser.sExt]}",
             rel_path=rel_path_current,
             extension=meta_data[inpx_parser.sExt],
             file_size=int(meta_data[inpx_parser.sSize])
