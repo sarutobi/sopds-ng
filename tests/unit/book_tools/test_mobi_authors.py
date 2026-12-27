@@ -1,9 +1,10 @@
-"""Юнит-тесты МОБИ-парсера: структурированные данные автора.
+"""Юнит-тесты МОБИ-парсера: raw-only и структурированные данные автора.
 
-Покрывает REQ-UM-04 (design.md §2.4):
-- строка автора как в источнике (БЕЗ разбиения по словам)
-- кратные пробелы сохранены (только strip по краям)
-- пустая строка → запись не создаётся
+Покрывает REQ-UM-04 (design.md §2.4) и ADR-019:
+- строка автора с запятой → сплит по ВСЕМ запятым (единое правило);
+- строка без запятой → raw-only (raw=строка);
+- кратные пробелы сохранены (только strip по краям);
+- пустая строка → запись не создаётся.
 
 BookMobi (model.py) не тронут (D-UM-6).
 """
@@ -57,7 +58,7 @@ class TestParseMobiAuthor:
 
     @patch("book_tools.services.BookMobi")
     def test_author_full_name_preserved(self, mock_bookmobi_class):
-        """Автор как в источнике — дословно (без разбиения по словам)."""
+        """Автор с запятой → сплит по ВСЕМ запятым (ADR-019, единое правило)."""
         mock_bookmobi_class.return_value = MockBookMobi(
             title="Test Book", author="Иванов, Иван"
         )
@@ -66,14 +67,14 @@ class TestParseMobiAuthor:
 
         assert len(meta.authors) == 1
         author = meta.authors[0]
-        assert author.full_name == "Иванов, Иван"
-        # НЕ разбивается на last_name/first_name
-        assert author.last_name == ""
-        assert author.first_name == ""
+        assert author.full_name == "Иванов Иван"  # было: "Иванов, Иван"
+        # Теперь разбивается на last_name/first_name (ADR-019)
+        assert author.last_name == "Иванов"
+        assert author.first_name == "Иван"
 
     @patch("book_tools.services.BookMobi")
     def test_author_multiple_spaces_preserved(self, mock_bookmobi_class):
-        """Кратные пробелы в имени автора сохранены."""
+        """Кратные пробелы в имени автора сохранены (raw-only, без запятых)."""
         mock_bookmobi_class.return_value = MockBookMobi(
             title="Test Book", author="Иван    Петров"
         )
@@ -83,11 +84,12 @@ class TestParseMobiAuthor:
         assert len(meta.authors) == 1
         author = meta.authors[0]
         assert author.full_name == "Иван    Петров"
-        # Кратные пробелы сохранены
+        assert author.raw == "Иван    Петров"
+        # Кратные пробелы сохранены (raw-only)
 
     @patch("book_tools.services.BookMobi")
     def test_author_strip_edges_only(self, mock_bookmobi_class):
-        """Strip только по краям, внутренние пробелы сохранены."""
+        """Strip только по краям, внутренние пробелы сохранены (raw-only)."""
         mock_bookmobi_class.return_value = MockBookMobi(
             title="Test Book", author="  Пушкин   "
         )
@@ -97,6 +99,7 @@ class TestParseMobiAuthor:
         assert len(meta.authors) == 1
         author = meta.authors[0]
         assert author.full_name == "Пушкин"
+        assert author.raw == "Пушкин"
         # Внутренние пробелы (если бы были) сохранены бы
 
     @patch("book_tools.services.BookMobi")
@@ -118,8 +121,8 @@ class TestParseMobiAuthor:
         assert len(meta.authors) == 0
 
     @patch("book_tools.services.BookMobi")
-    def test_author_with_comma_not_split(self, mock_bookmobi_class):
-        """Автор с запятой НЕ разбивается (в отличие от EPUB)."""
+    def test_author_with_comma_splits(self, mock_bookmobi_class):
+        """Автор с запятой → сплит по ВСЕМ запятым (ADR-019, единое правило с EPUB)."""
         mock_bookmobi_class.return_value = MockBookMobi(
             title="Test Book", author="Фамилия, Имя Отчество"
         )
@@ -128,14 +131,14 @@ class TestParseMobiAuthor:
 
         assert len(meta.authors) == 1
         author = meta.authors[0]
-        assert author.full_name == "Фамилия, Имя Отчество"
-        # НЕ разбивается на structured
-        assert author.last_name == ""
-        assert author.first_name == ""
+        assert author.last_name == "Фамилия"
+        assert author.first_name == "Имя Отчество"
+        assert author.middle_name == ""
+        assert author.full_name == "Фамилия Имя Отчество"
 
     @patch("book_tools.services.BookMobi")
     def test_author_single_word(self, mock_bookmobi_class):
-        """Одно слово — автор без разбиения."""
+        """Одно слово — raw-only (без запятых)."""
         mock_bookmobi_class.return_value = MockBookMobi(
             title="Test Book", author="Пушкин"
         )
@@ -147,6 +150,7 @@ class TestParseMobiAuthor:
         assert author.full_name == "Пушкин"
         assert author.last_name == ""
         assert author.first_name == ""
+        assert author.raw == "Пушкин"
 
     @patch("book_tools.services.BookMobi")
     def test_author_none_skipped(self, mock_bookmobi_class):
@@ -180,6 +184,7 @@ class TestParseMobiAuthor:
         # Только один автор
         assert len(meta.authors) == 1
         assert meta.authors[0].full_name == "Первый Автор"
+        assert meta.authors[0].raw == "Первый Автор"
 
 
 if __name__ == "__main__":

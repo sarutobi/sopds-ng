@@ -63,9 +63,10 @@ def test_metadata_pinned(epub_file):
     # Фиксация значений (characterization / pinned)
     assert metadata.title == "У меня девять жизней (шф (продолжатели))"
     assert len(metadata.authors) == 1
-    # full_name — после normalize_string (двойной пробел схлопнут)
+    # ADR-019: без запятой → raw-only; full_name из raw
     assert metadata.authors[0].full_name == "Александр Мирер"
-    assert metadata.authors[0] == Author(full_name="Александр Мирер")
+    assert metadata.authors[0].raw == "Александр Мирер"
+    assert metadata.authors[0] == Author(raw="Александр Мирер")
     assert metadata.genres == ["sf"]
     # Серия: найдена через calibre:series (без index) — номер 0
     assert metadata.series == (Series(name="ШФ (продолжатели)", series_no=0),)

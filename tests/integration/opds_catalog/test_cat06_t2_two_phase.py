@@ -62,13 +62,13 @@ class TestCacheValidityAfterPhase2Rollback:
 
         meta1 = BookMetadata(
             title="Book 1",
-            authors=[Author(full_name="Author 1", last_name="Authorov")],
+            authors=[Author(raw="Author 1", last_name="Authorov")],
             genres=["Genre 1"],
             series=[Series(name="Series 1", series_no=1)],
         )
         meta2 = BookMetadata(
             title="Book 2",
-            authors=[Author(full_name="Author 2", last_name="Authorov2")],
+            authors=[Author(raw="Author 2", last_name="Authorov2")],
         )
         meta3 = BookMetadata(title="Book 3")
 
@@ -121,15 +121,15 @@ class TestBrokenBookDoesNotDrownBatch:
 
         meta1 = BookMetadata(
             title="Book 1",
-            authors=[Author(full_name="Author 1", last_name="Authorov")],
+            authors=[Author(raw="Author 1", last_name="Authorov")],
         )
         meta2 = BookMetadata(
             title="Book 2",
-            authors=[Author(full_name="Author 2", last_name="Authorov2")],
+            authors=[Author(raw="Author 2", last_name="Authorov2")],
         )
         meta3 = BookMetadata(
             title="Book 3",
-            authors=[Author(full_name="Author 3", last_name="Authorov3")],
+            authors=[Author(raw="Author 3", last_name="Authorov3")],
         )
         meta4 = BookMetadata(title="Book 4")
 
@@ -188,12 +188,12 @@ class TestFKIntegrityAfterRollback:
 
         meta1 = BookMetadata(
             title="Book 1",
-            authors=[Author(full_name="Author 1", last_name="Authorov")],
+            authors=[Author(raw="Author 1", last_name="Authorov")],
             genres=["Genre 1"],
         )
         meta2 = BookMetadata(
             title="Book 2",
-            authors=[Author(full_name="Author 2", last_name="Authorov2")],
+            authors=[Author(raw="Author 2", last_name="Authorov2")],
             genres=["Genre 2"],
         )
         meta3 = BookMetadata(title="Book 3")
@@ -249,7 +249,7 @@ class TestPhase1Autocommit:
 
         meta = BookMetadata(
             title="Test Book",
-            authors=[Author(full_name="Author 1", last_name="Authorov")],
+            authors=[Author(raw="Author 1", last_name="Authorov")],
         )
 
         # Имитируем ошибку при создании автора.
@@ -269,7 +269,7 @@ class TestPhase1Autocommit:
         writer = BookWriter(logger=logger)
         meta = BookMetadata(
             title="Test Book",
-            authors=[Author(full_name="Author 1", last_name="Authorov")],
+            authors=[Author(raw="Author 1", last_name="Authorov")],
         )
 
         # Проверяем, что prepare() не открывает atomic.

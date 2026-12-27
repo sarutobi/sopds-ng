@@ -336,7 +336,6 @@ class TestScanBatcherRealWriter:
                         Author(
                             first_name="Иван",
                             last_name="Петров",
-                            full_name="Иван Петров",
                         )
                     ],
                 ),

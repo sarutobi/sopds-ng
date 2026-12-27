@@ -113,7 +113,7 @@ class TestCacheValidityAfterPhase2Rollback:
 
         meta = BookMetadata(
             title="Test Book 1",
-            authors=[Author(full_name="Иван Петров", last_name="Петров")],
+            authors=[Author(raw="Иван Петров", last_name="Петров")],
         )
 
         file = FileSpec(
@@ -270,11 +270,11 @@ class TestFKIntegrityAfterRollback:
         # Добавляем 2 книги, вторая ломает пачку
         meta1 = BookMetadata(
             title="Book 1",
-            authors=[Author(full_name="Автор Один")],
+            authors=[Author(raw="Автор Один")],
         )
         meta2 = BookMetadata(
             title="Book 2",
-            authors=[Author(full_name="Автор Два")],
+            authors=[Author(raw="Автор Два")],
         )
 
         file1 = type("FileSpec", (), {"filename": "book1.fb2"})()
@@ -328,7 +328,7 @@ class TestFKIntegrityAfterRollback:
         for i in range(3):
             meta = BookMetadata(
                 title=f"Book {i}",
-                authors=[Author(full_name=f"Автор {i}")],
+                authors=[Author(raw=f"Автор {i}")],
                 genres=[f"Жанр {i}"],
             )
             file = FileSpec(
@@ -378,7 +378,7 @@ class TestCrashMidScanIntegration:
         metas = [
             BookMetadata(
                 title=f"Book {i}",
-                authors=[Author(full_name=f"Автор {i}")],
+                authors=[Author(raw=f"Автор {i}")],
             )
             for i in range(3)
         ]

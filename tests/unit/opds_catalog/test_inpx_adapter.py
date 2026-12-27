@@ -55,7 +55,7 @@ class TestInpxAdapterAuthors:
         assert isinstance(meta, BookMetadata)
 
     def test_structured_last_first_middle(self):
-        """«Фам, Имя, Отч.» → last/first/middle, full_name — исходная строка."""
+        """«Фам, Имя, Отч.» → last/first/middle, full_name — динамическая генерация (ADR-019)."""
         meta = to_book_metadata(_raw(["Иванов, Иван, Иванович"]), "book.zip")
 
         assert len(meta.authors) == 1
@@ -63,29 +63,30 @@ class TestInpxAdapterAuthors:
         assert author.last_name == "Иванов"
         assert author.first_name == "Иван"
         assert author.middle_name == "Иванович"
-        assert author.full_name == "Иванов, Иван, Иванович"
+        assert author.full_name == "Иванов Иван Иванович"  # было: "Иванов, Иван, Иванович"
 
     def test_structured_last_first(self):
-        """«Фам, Имя» → last/first, middle пустой."""
+        """«Фам, Имя» → last/first, middle пустой, full_name — генерация."""
         meta = to_book_metadata(_raw(["Иванов, Иван"]), "book.zip")
 
         author = meta.authors[0]
         assert author.last_name == "Иванов"
         assert author.first_name == "Иван"
         assert author.middle_name == ""
-        assert author.full_name == "Иванов, Иван"
+        assert author.full_name == "Иванов Иван"  # было: "Иванов, Иван"
 
     def test_multiple_commas_middle_joined(self):
-        """Более двух частей → middle_name объединяется пробелом."""
+        """Более двух частей → middle_name объединяется, full_name — генерация (ADR-019)."""
         meta = to_book_metadata(_raw(["Петров, Алексей, Николаевич, фон"]), "book.zip")
 
         author = meta.authors[0]
         assert author.last_name == "Петров"
         assert author.first_name == "Алексей"
         assert author.middle_name == "Николаевич фон"
+        assert author.full_name == "Петров Алексей Николаевич фон"
 
     def test_no_comma_full_name_only(self):
-        """Без запятой → только full_name (структурные поля пусты)."""
+        """Без запятой → raw-only: raw=строка, full_name из raw (ADR-019)."""
         meta = to_book_metadata(_raw(["Иванов Иван"]), "book.zip")
 
         author = meta.authors[0]
@@ -93,6 +94,7 @@ class TestInpxAdapterAuthors:
         assert author.last_name == ""
         assert author.first_name == ""
         assert author.middle_name == ""
+        assert author.raw == "Иванов Иван"
 
     def test_single_word_full_name_only(self):
         """Одно слово (без запятой) → только full_name."""
@@ -133,7 +135,7 @@ class TestInpxAdapterAuthors:
         assert len(meta.authors) == 2
         assert meta.authors[0].last_name == "Иванов"
         assert meta.authors[0].first_name == "Иван"
-        assert meta.authors[0].full_name == "Иванов, Иван"
+        assert meta.authors[0].full_name == "Иванов Иван"  # было: "Иванов, Иван"
         assert meta.authors[1].full_name == "Петров Пётр"
         assert meta.authors[1].last_name == ""
 
@@ -190,16 +192,16 @@ class TestInpxAdapterAuthorMatrix:
     @pytest.mark.parametrize(
         "authors_raw, expected",
         [
-            # «Фам, Имя, Отч.» → last/first/middle, full_name — исходная строка
+            # «Фам, Имя, Отч.» → last/first/middle, full_name — динамическая генерация (ADR-019)
             pytest.param(
                 ["Иванов, Иван, Иванович"],
-                [("Иванов, Иван, Иванович", "Иванов", "Иван", "Иванович")],
+                [("Иванов Иван Иванович", "Иванов", "Иван", "Иванович")],
                 id="last_first_middle",
             ),
             # «Фам, Имя» → middle пустой
             pytest.param(
                 ["Иванов, Иван"],
-                [("Иванов, Иван", "Иванов", "Иван", "")],
+                [("Иванов Иван", "Иванов", "Иван", "")],
                 id="last_first",
             ),
             # Более двух частей → middle_name склеивается пробелом
@@ -207,7 +209,7 @@ class TestInpxAdapterAuthorMatrix:
                 ["Петров, Алексей, Николаевич, фон"],
                 [
                     (
-                        "Петров, Алексей, Николаевич, фон",
+                        "Петров Алексей Николаевич фон",
                         "Петров",
                         "Алексей",
                         "Николаевич фон",
@@ -234,7 +236,7 @@ class TestInpxAdapterAuthorMatrix:
             pytest.param(
                 ["Иванов, Иван", "Петров Пётр"],
                 [
-                    ("Иванов, Иван", "Иванов", "Иван", ""),
+                    ("Иванов Иван", "Иванов", "Иван", ""),
                     ("Петров Пётр", "", "", ""),
                 ],
                 id="two_values_mixed_formats",
@@ -242,7 +244,7 @@ class TestInpxAdapterAuthorMatrix:
             pytest.param(
                 ["Иванов, Иван, Иванович", "  ", "Сидорова"],
                 [
-                    ("Иванов, Иван, Иванович", "Иванов", "Иван", "Иванович"),
+                    ("Иванов Иван Иванович", "Иванов", "Иван", "Иванович"),
                     ("Сидорова", "", "", ""),
                 ],
                 id="three_values_with_empty_skipped",
@@ -255,7 +257,7 @@ class TestInpxAdapterAuthorMatrix:
             ),
             pytest.param(
                 ["  Иванов, Иван  "],
-                [("Иванов, Иван", "Иванов", "Иван", "")],
+                [("Иванов Иван", "Иванов", "Иван", "")],
                 id="trim_structured",
             ),
         ],
@@ -366,8 +368,8 @@ class TestInpxAdapterFromRawInpx:
                 "Иванов, Иван:Петров, Пётр",
                 ["Иванов, Иван", "Петров, Пётр"],
                 [
-                    ("Иванов, Иван", "Иванов", "Иван", ""),
-                    ("Петров, Пётр", "Петров", "Пётр", ""),
+                    ("Иванов Иван", "Иванов", "Иван", ""),
+                    ("Петров Пётр", "Петров", "Пётр", ""),
                 ],
                 id="two_structured_via_colon",
             ),
@@ -375,7 +377,7 @@ class TestInpxAdapterFromRawInpx:
                 "Фам, Имя, Отч:Пушкин",
                 ["Фам, Имя, Отч", "Пушкин"],
                 [
-                    ("Фам, Имя, Отч", "Фам", "Имя", "Отч"),
+                    ("Фам Имя Отч", "Фам", "Имя", "Отч"),
                     ("Пушкин", "", "", ""),
                 ],
                 id="structured_plus_plain",
@@ -395,13 +397,13 @@ class TestInpxAdapterFromRawInpx:
             pytest.param(
                 "Иванов, Иван:",
                 ["Иванов, Иван"],
-                [("Иванов, Иван", "Иванов", "Иван", "")],
+                [("Иванов Иван", "Иванов", "Иван", "")],
                 id="trailing_colon_empty_removed",
             ),
             pytest.param(
                 "Иванов, Иван:  ",
                 ["Иванов, Иван", "  "],
-                [("Иванов, Иван", "Иванов", "Иван", "")],
+                [("Иванов Иван", "Иванов", "Иван", "")],
                 id="whitespace_value_skipped_by_adapter",
             ),
             pytest.param(
@@ -409,7 +411,7 @@ class TestInpxAdapterFromRawInpx:
                 ["  Пушкин  ", "Иванов, Иван"],
                 [
                     ("Пушкин", "", "", ""),
-                    ("Иванов, Иван", "Иванов", "Иван", ""),
+                    ("Иванов Иван", "Иванов", "Иван", ""),
                 ],
                 id="trim_inside_colon_chain",
             ),

@@ -35,9 +35,11 @@ class TestEpubParserValues(object):
         EpubParser.authors нормализует текст creator через normalize_string
         (схлопывание повторных пробелов, как legacy-нормализация авторов):
         «Александр  Мирер» → «Александр Мирер» (одинарный пробел).
+
+        ADR-019: без запятой → raw-only (raw=строка, full_name из raw).
         """
         expected = [
-            Author(full_name="Александр Мирер"),
+            Author(raw="Александр Мирер"),
         ]
         assert parsed_epub.authors == expected
 

@@ -161,7 +161,7 @@ class TestCacheReuseAfterPhase2Rollback:
 
         meta = BookMetadata(
             title="Book 1",
-            authors=[Author(full_name="Иван Петров", last_name="Петров")],
+            authors=[Author(raw="Иван Петров", last_name="Петров")],
             genres=["Фантастика"],
             series=[Series(name="Мир Волков", series_no=1)],
         )
@@ -216,7 +216,7 @@ class TestCacheReuseAfterPhase2Rollback:
 
         meta = BookMetadata(
             title="Book 1",
-            authors=[Author(full_name="Иван Петров", last_name="Петров")],
+            authors=[Author(raw="Иван Петров", last_name="Петров")],
         )
         # prepare при add — фаза 1 (autocommit); кэш заполнен.
         batcher.add(
@@ -267,7 +267,7 @@ class TestBatchRollbackIntegrity:
         metas = [
             BookMetadata(
                 title=f"Book {i}",
-                authors=[Author(full_name=f"Автор {i}", last_name=f"Автор{i}")],
+                authors=[Author(raw=f"Автор {i}", last_name=f"Автор{i}")],
             )
             for i in (1, 2, 3)
         ]

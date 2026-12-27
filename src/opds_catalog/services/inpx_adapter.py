@@ -29,18 +29,20 @@ def to_book_metadata(raw_data: dict, rel_path: str) -> BookMetadata:
             # Пустое или состоящее из пробелов значение — автор не создаётся
             continue
         if "," in name:
+            # Свой сплит по запятым — НЕ менять (это задача 4.2).
+            # full_name убираем; полная строка уходит в raw.
             parts = [part.strip() for part in name.split(",")]
             authors.append(
                 Author(
-                    full_name=name,
+                    raw=name,
                     last_name=parts[0],
                     first_name=parts[1] if len(parts) > 1 else "",
                     middle_name=" ".join(parts[2:]) if len(parts) > 2 else "",
                 )
             )
         else:
-            # Без запятой: порядок слов неизвестен — только full_name
-            authors.append(Author(full_name=name))
+            # Без запятой: порядок слов неизвестен — только raw
+            authors.append(Author(raw=name))
 
     # Жанры
     genres_raw = raw_data.get(sGenre, [])

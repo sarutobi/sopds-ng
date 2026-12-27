@@ -48,11 +48,12 @@ def test_save_book_author_fields(catalog, writer):
     """``save_book`` с автором: full_name — чистое, search_full_name — канон."""
     meta = BookMetadata(
         title="Тест",
-        authors=[AuthorDTO(full_name="Иван Иванов")],
+        authors=[AuthorDTO(raw="Иван Иванов")],
     )
     writer.save_book(meta, file=_file_spec("a1.fb2"), catalog=catalog, cat_type=0)
 
     author = Author.objects.get()
+    # ADR-019: raw-only → full_name = raw
     assert author.full_name == "Иван Иванов"
     assert author.search_full_name == "ИВАНОВ ИВАН"
 
@@ -74,17 +75,18 @@ def test_save_book_series_upper(catalog, writer):
 def test_no_duplicate_author_same_name_variants(catalog, writer):
     """Две книги с тем же автором в разных форматах → ровно один Author.
 
-    «Иван Иванов» и «Иванов, Иван» нормализуются в один ключ ``ИВАНОВ ИВАН``;
-    lookup по ``search_full_name`` не создаёт дубля.
+    «Иван Иванов» (raw-only) и «Иванов, Иван» (структура) нормализуются
+    в один ключ ``ИВАНОВ ИВАН``; lookup по ``search_full_name`` не создаёт дубля.
+    ADR-019: оба варианта дают один Author в БД.
     """
     writer.save_book(
-        BookMetadata(title="К1", authors=[AuthorDTO(full_name="Иван Иванов")]),
+        BookMetadata(title="К1", authors=[AuthorDTO(raw="Иван Иванов")]),
         file=_file_spec("d1.fb2"),
         catalog=catalog,
         cat_type=0,
     )
     writer.save_book(
-        BookMetadata(title="К2", authors=[AuthorDTO(full_name="Иванов, Иван")]),
+        BookMetadata(title="К2", authors=[AuthorDTO(raw="Иванов, Иван")]),
         file=_file_spec("d2.fb2"),
         catalog=catalog,
         cat_type=0,
@@ -101,7 +103,7 @@ def test_no_duplicate_author_same_name_variants(catalog, writer):
 def test_search_authors_finds_saved(catalog, writer):
     """Поиск ``search_authors`` находит сохранённого автора (все режимы)."""
     writer.save_book(
-        BookMetadata(title="Т", authors=[AuthorDTO(full_name="Иван Иванов")]),
+        BookMetadata(title="Т", authors=[AuthorDTO(raw="Иван Иванов")]),
         file=_file_spec("srch_a.fb2"),
         catalog=catalog,
         cat_type=0,

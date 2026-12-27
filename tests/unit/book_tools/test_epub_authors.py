@@ -1,10 +1,10 @@
 """Юнит-тесты EPUB-парсеров: структурированные данные автора.
 
-Покрывает REQ-UM-03 (design.md §2.3):
-- строка с запятой → last_name (до первой)/first_name (остальное одной строкой)
-- строка без запятой → только full_name (БЕЗ разбиения по словам)
-- пустая строка → запись не создаётся
-- точные дубликаты → исключаются, порядок как в источнике
+Покрывает REQ-UM-03 (design.md §2.3) и ADR-019:
+- строка с запятой → сплит по ВСЕМ запятым → last/first/middle;
+- строка без запятой → raw-only (raw=строка);
+- пустая строка → пустой Author (пропуск вызывающей стороной);
+- точные дубликаты → исключаются, порядок как в источнике.
 
 Обе EPUB-реализации: parse_epub (через EpubParser, ADR-018) и EpubParser.authors.
 """
@@ -14,7 +14,6 @@ from io import BytesIO
 
 import pytest
 
-from book_tools.dto import Author
 from book_tools.format.parsers import EpubParser, split_author_name
 from book_tools.services import parse_epub
 
@@ -72,37 +71,40 @@ def _creator_block(creators: list[tuple[str, str]]) -> str:
 
 
 class TestSplitAuthorName:
-    """Тесты хелпера split_author_name (единое правило design.md §2.3)."""
+    """Тесты хелпера split_author_name (алиас parse_author_name, ADR-019)."""
 
     def test_comma_splits_last_first(self):
-        """«Фамилия, Имя» → last_name/first_name."""
+        """«Фамилия, Имя» → last_name/first_name, full_name — генерация."""
         author = split_author_name("Иванов, Иван")
         assert author.last_name == "Иванов"
         assert author.first_name == "Иван"
-        assert author.full_name == "Иванов, Иван"
+        assert author.full_name == "Иванов Иван"  # было: "Иванов, Иван"
         assert author.middle_name == ""
         assert author.initials == ""
+        assert author.raw == ""
 
     def test_comma_multiple_parts(self):
-        """«Фамилия, Имя Отчество» → first_name = остаток одной строкой."""
+        """«Фамилия, Имя Отчество» → сплит по запятым: parts[1] = "Имя Отчество"."""
         author = split_author_name("Петров, Пётр Первый")
         assert author.last_name == "Петров"
         assert author.first_name == "Пётр Первый"
-        assert author.full_name == "Петров, Пётр Первый"
+        assert author.full_name == "Петров Пётр Первый"  # было: "Петров, Пётр Первый"
 
-    def test_no_comma_full_name_only(self):
-        """Без запятой → только full_name (БЕЗ разбиения по словам)."""
+    def test_no_comma_raw_only(self):
+        """Без запятой → raw-only (БЕЗ разбиения по словам)."""
         author = split_author_name("Александр  Мирер")
         assert author.full_name == "Александр  Мирер"
         assert author.first_name == ""
         assert author.last_name == ""
+        assert author.raw == "Александр  Мирер"
 
     def test_no_comma_single_word(self):
-        """Без запятой, одно слово → full_name = слово."""
+        """Без запятой, одно слово → raw-only."""
         author = split_author_name("Пушкин")
         assert author.full_name == "Пушкин"
         assert author.first_name == ""
         assert author.last_name == ""
+        assert author.raw == "Пушкин"
 
     def test_empty_string(self):
         """Пустая строка → пустой Author (пропуск вызывающей стороной)."""
@@ -110,19 +112,21 @@ class TestSplitAuthorName:
         assert author.full_name == ""
         assert author.first_name == ""
         assert author.last_name == ""
+        assert author.raw == ""
 
     def test_trim_whitespace(self):
-        """Значения обрезаются по краям (trim)."""
+        """Значения обрезаются по краям (trim), full_name — генерация."""
         author = split_author_name("  Иванов ,  Иван  ")
         assert author.last_name == "Иванов"
         assert author.first_name == "Иван"
-        assert author.full_name == "  Иванов ,  Иван  "
+        assert author.full_name == "Иванов Иван"  # было: "  Иванов ,  Иван  "
 
     def test_comma_trailing_empty_first(self):
-        """«Фамилия,» → last_name = Фамилия, first_name = ""."""
+        """«Фамилия,» → last_name = Фамилия, first_name = "", full_name = Фамилия."""
         author = split_author_name("Фамилия,")
         assert author.last_name == "Фамилия"
         assert author.first_name == ""
+        assert author.full_name == "Фамилия"
 
 
 # ---------------------------------------------------------------------------
@@ -134,7 +138,7 @@ class TestEpubParserAuthors:
     """Тесты EpubParser.authors (xpath dc:creator[@role='aut'] + fallback)."""
 
     def test_comma_structured(self):
-        """«Фамилия, Имя» → structured Author."""
+        """«Фамилия, Имя» → structured Author, full_name — генерация (ADR-019)."""
         data = _make_epub(_creator_block([("Иванов, Иван", "aut")]))
         parser = EpubParser(BytesIO(data))
         parser.parse()
@@ -142,10 +146,10 @@ class TestEpubParserAuthors:
         author = parser.authors[0]
         assert author.last_name == "Иванов"
         assert author.first_name == "Иван"
-        assert author.full_name == "Иванов, Иван"
+        assert author.full_name == "Иванов Иван"  # было: "Иванов, Иван"
 
-    def test_no_comma_full_name_only(self):
-        """Без запятой → только full_name."""
+    def test_no_comma_raw_only(self):
+        """Без запятой → raw-only."""
         data = _make_epub(_creator_block([("Александр Мирер", "aut")]))
         parser = EpubParser(BytesIO(data))
         parser.parse()
@@ -154,6 +158,7 @@ class TestEpubParserAuthors:
         assert author.full_name == "Александр Мирер"
         assert author.first_name == ""
         assert author.last_name == ""
+        assert author.raw == "Александр Мирер"
 
     def test_empty_creator_skipped(self):
         """Пустой dc:creator → запись не создаётся."""
@@ -185,9 +190,9 @@ class TestEpubParserAuthors:
         parser = EpubParser(BytesIO(data))
         parser.parse()
         assert len(parser.authors) == 3
-        assert parser.authors[0].full_name == "Первый, Автор"
-        assert parser.authors[1].full_name == "Второй, Автор"
-        assert parser.authors[2].full_name == "Третий, Автор"
+        assert parser.authors[0].full_name == "Первый Автор"  # было: "Первый, Автор"
+        assert parser.authors[1].full_name == "Второй Автор"
+        assert parser.authors[2].full_name == "Третий Автор"
 
     def test_role_aut_fallback(self):
         """Без role='aut' — фолбэк на все dc:creator."""
@@ -217,7 +222,7 @@ class TestEpubParserAuthors:
         parser.parse()
         # Все три автора извлечены (fallback not(@role) матчит всё)
         assert len(parser.authors) == 3
-        assert parser.authors[0].full_name == "Автор, Автор"
+        assert parser.authors[0].full_name == "Автор Автор"  # было: "Автор, Автор"
         assert parser.authors[1].full_name == "Contributor"
         assert parser.authors[2].full_name == "NoRole"
 
@@ -228,20 +233,20 @@ class TestEpubParserAuthors:
 
 
 class TestParseEpubAuthors:
-    """Тесты parse_epub (через EpubParser) — единое правило design.md §2.3."""
+    """Тесты parse_epub (через EpubParser) — единое правило ADR-019."""
 
     def test_comma_structured(self):
-        """«Фамилия, Имя» → structured Author."""
+        """«Фамилия, Имя» → structured Author, full_name — генерация (ADR-019)."""
         data = _make_epub(_creator_block([("Иванов, Иван", "aut")]))
         meta = parse_epub(BytesIO(data), "test.epub")
         assert len(meta.authors) == 1
         author = meta.authors[0]
         assert author.last_name == "Иванов"
         assert author.first_name == "Иван"
-        assert author.full_name == "Иванов, Иван"
+        assert author.full_name == "Иванов Иван"  # было: "Иванов, Иван"
 
-    def test_no_comma_full_name_only(self):
-        """Без запятой → только full_name."""
+    def test_no_comma_raw_only(self):
+        """Без запятой → raw-only."""
         data = _make_epub(_creator_block([("Александр Мирер", "aut")]))
         meta = parse_epub(BytesIO(data), "test.epub")
         assert len(meta.authors) == 1
@@ -249,6 +254,7 @@ class TestParseEpubAuthors:
         assert author.full_name == "Александр Мирер"
         assert author.first_name == ""
         assert author.last_name == ""
+        assert author.raw == "Александр Мирер"
 
     def test_empty_creator_skipped(self):
         """Пустой dc:creator → запись не создаётся."""
@@ -277,12 +283,12 @@ class TestParseEpubAuthors:
         )
         meta = parse_epub(BytesIO(data), "test.epub")
         assert len(meta.authors) == 3
-        assert meta.authors[0].full_name == "Первый, Автор"
-        assert meta.authors[1].full_name == "Второй, Автор"
-        assert meta.authors[2].full_name == "Третий, Автор"
+        assert meta.authors[0].full_name == "Первый Автор"  # было: "Первый, Автор"
+        assert meta.authors[1].full_name == "Второй Автор"
+        assert meta.authors[2].full_name == "Третий Автор"
 
     def test_multiple_authors_mixed(self):
-        """Смешанные авторы: structured + full_name only."""
+        """Смешанные авторы: structured + raw-only."""
         data = _make_epub(
             _creator_block(
                 [
@@ -296,6 +302,7 @@ class TestParseEpubAuthors:
         assert meta.authors[0].last_name == "Иванов"
         assert meta.authors[1].full_name == "Пушкин"
         assert meta.authors[1].last_name == ""
+        assert meta.authors[1].raw == "Пушкин"
 
 
 if __name__ == "__main__":

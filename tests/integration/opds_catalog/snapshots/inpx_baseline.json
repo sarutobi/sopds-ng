@@ -31,7 +31,7 @@
       "search_full_name": "И.О."
     },
     {
-      "full_name": "Иванов, Иван",
+      "full_name": "Иванов Иван",
       "lang_code": "1",
       "search_full_name": "ИВАНОВ ИВАН"
     },
@@ -56,7 +56,7 @@
       "book": "collection.inpx/books/books.zip"
     },
     {
-      "author": "Иванов, Иван",
+      "author": "Иванов Иван",
       "book": "collection.inpx/books/books.zip"
     }
   ],

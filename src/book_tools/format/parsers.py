@@ -11,7 +11,7 @@ from typing import Any, Sequence, cast
 from lxml import etree
 from lxml.etree import _Element
 
-from book_tools.dto import Author
+from book_tools.dto import Author, parse_author_name
 from book_tools.exceptions import FB2StructureException
 from book_tools.format.util import normalize_string
 
@@ -19,14 +19,14 @@ logger = logging.getLogger(__name__)
 
 
 def split_author_name(raw: str) -> Author:
-    """Разбиение строки автора EPUB по правилу «Фамилия, Имя» (design.md §2.3).
+    """Разбиение строки автора EPUB (алиас parse_author_name, ADR-019).
 
     Единое правило для обеих EPUB-реализаций (parse_epub и EpubParser.authors):
 
-    - строка с запятой: ``last_name`` — часть до первой запятой (trim),
-      ``first_name`` — остаток одной строкой (trim), ``full_name`` — исходный текст;
-    - строка без запятой: только ``full_name`` — БЕЗ разбиения по словам;
-    - пустая строка: ``full_name`` пуст — запись не создаётся вызывающей стороной.
+    - строка с запятой: сплит по ВСЕМ запятым → ``last_name``=часть[0],
+      ``first_name``=часть[1], ``middle_name``=" ".join(часть[2:]);
+    - строка без запятой: только ``raw`` — БЕЗ разбиения по словам;
+    - пустая строка: пустой Author — запись не создаётся вызывающей стороной.
 
     Args:
         raw: строка автора как в источнике (dc:creator).
@@ -34,15 +34,7 @@ def split_author_name(raw: str) -> Author:
     Returns:
         Author: структурированное представление строки автора.
     """
-    text = raw or ""
-    if "," in text:
-        last, _, first = text.partition(",")
-        return Author(
-            full_name=text,
-            first_name=first.strip(),
-            last_name=last.strip(),
-        )
-    return Author(full_name=text)
+    return parse_author_name(raw)
 
 
 @dataclass
@@ -260,11 +252,10 @@ class FB2(EbookMetaParser):
             l_text = (last.text or "").strip() if last is not None else ""
             i_text = (initials.text or "").strip() if initials is not None else ""
 
-            # Правила из design.md §2.2:
-            # - full_name = «Имя Отчество Фамилия» (склейка непустых частей через пробел)
-            # - только initials → full_name = initials (автор БОЛЬШЕ не отбрасывается)
-            # - ни имени, ни initials → запись не создаётся
-            # - last_name — как в источнике, без повторного разбивания (R-1 «Иванов, Иван»)
+            # Правила из design.md §2.2 и ADR-019:
+            # - full_name генерируется динамически (property) — НЕ передаётся руками;
+            # - только initials → full_name = initials;
+            # - ни имени, ни initials → запись не создаётся.
 
             # Проверяем: есть ли хотя бы одно имя (first/last/middle) или initials
             has_name = bool(f_text or m_text or l_text)
@@ -274,23 +265,14 @@ class FB2(EbookMetaParser):
                 # Ни имени, ни initials — пропускаем
                 continue
 
-            # Собираем full_name
-            if has_name:
-                # Есть хотя бы одно имя — склеиваем непустые части
-                full_name = " ".join(filter(None, [f_text, m_text, l_text]))
-            else:
-                # Только initials — full_name = initials
-                full_name = i_text
-
             # Дедупликация: точные дубликаты после trim (первое вхождение)
-            author_key = (full_name, f_text, m_text, l_text)
+            author_key = (f_text, m_text, l_text, i_text)
             if author_key in seen_authors:
                 continue
             seen_authors.add(author_key)
 
             authors.append(
                 Author(
-                    full_name=full_name,
                     first_name=f_text,
                     middle_name=m_text,
                     last_name=l_text,
@@ -461,7 +443,7 @@ class EpubParser(EbookMetaParser):
         XPath ``dc:creator[@role="aut"]`` с фолбэком на все ``dc:creator``
         сохраняется. Текст creator нормализуется через ``normalize_string``
         (схлопывание последовательных пробелов и strip — legacy-поведение) ПЕРЕД
-        ``split_author_name``; пустые
+        ``parse_author_name`` (ADR-019); пустые
         строки и точные дубликаты full_name исключаются, порядок как в источнике.
         """
         creators = self._xpath(

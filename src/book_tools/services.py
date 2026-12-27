@@ -5,7 +5,7 @@ import zipfile
 from io import BytesIO
 from typing import BinaryIO, Callable
 
-from .dto import Author, BookMetadata, Series
+from .dto import Author, BookMetadata, Series, parse_author_name
 from .exceptions import (
     EpubStructureException,
     FB2StructureException,
@@ -155,8 +155,10 @@ def parse_mobi(file_obj: BinaryIO, original_filename: str) -> BookMetadata:
     authors: list[Author] = []
     raw_author = bm["author"] or ""
     if raw_author.strip():
-        # Полное имя как в источнике (strip по краям)
-        authors.append(Author(full_name=raw_author.strip()))
+        # parse_author_name: с запятыми → структура; без → raw-only (ADR-019)
+        author = parse_author_name(raw_author)
+        if author.full_name:
+            authors.append(author)
 
     genres = (bm["subject"] or []) if bm["subject"] else []
 

@@ -16,7 +16,7 @@ def test_book_writer_basic_save(db):
 
     meta = BookMetadata(
         title="Test Book",
-        authors=[AuthorDTO(full_name="Author 1")],
+        authors=[AuthorDTO(raw="Author 1")],
         genres=["Genre 1"],
         series=[SeriesDTO(name="Series 1")],
     )
@@ -50,7 +50,7 @@ def test_book_writer_idempotency(db):
 
     meta = BookMetadata(
         title="Test Book",
-        authors=[AuthorDTO(full_name="Author 1")],
+        authors=[AuthorDTO(raw="Author 1")],
         genres=["Genre 1"],
         series=[SeriesDTO(name="Series 1")],
     )
