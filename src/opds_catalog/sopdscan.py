@@ -252,9 +252,6 @@ class opdsScanner:
         """Запуск сканирования библиотеки"""
         self.init_stats()
         self.log_options()
-        self.inp_cat = None
-        self.zip_file = None
-        self.rel_path = None
 
         scanner.avail_check_prepare()
 
@@ -333,9 +330,9 @@ class opdsScanner:
             )
             result = 1
         else:
-            self.inp_cat = scanner.addcattree(rel_path, CAT_INPX, inp_size)
+            inp_cat = scanner.addcattree(rel_path, CAT_INPX, inp_size)
             self.logger.info(
-                f"INP metafile {safe_log_str(inp_file)} stored as catalog {self.inp_cat}"
+                f"INP metafile {safe_log_str(inp_file)} stored as catalog {inp_cat}"
             )
             result = 0
 
@@ -406,7 +403,7 @@ class opdsScanner:
             # we will use a wrapper that gets the current rel_path.
 
             # Однако, в Inpx.parse() путь к текущему .inp файлу известен.
-            # Чтобы избежать зависимости от мутируемого self.rel_path,
+            # Чтобы избежать зависимости от разделяемого состояния,
             # мы создаем локальный callback для каждого .inp файла.
 
             def wrapped_callback(inpx_file, inp_name, meta_data):
