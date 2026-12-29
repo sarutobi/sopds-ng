@@ -1,6 +1,6 @@
 from random import randint
 
-from django.db.models import Max
+from django.db.models import Min, Max
 
 from opds_catalog import settings
 from opds_catalog.config import catalog_config
@@ -65,10 +65,10 @@ def sopds_processor(request):
         try:
             # Эффективный поиск случайной записи без OFFSET:
             # 1. Получаем максимальный ID
-            max_id = Book.objects.aggregate(max_id=Max("id"))["max_id"]
-            if max_id:
-                # 2. Генерируем случайный ID в диапазоне [1, max_id]
-                random_id = randint(1, max_id)
+            bounds = Book.objects.aggregate(min_id=Min("id"), max_id=Max("id"))
+            if bounds["min_id"] and bounds["max_id"]:
+                # 2. Генерируем случайный ID в диапазоне [min_id, max_id]
+                random_id = randint(bounds["min_id"], bounds["max_id"])
                 # 3. Берем первую запись с id >= random_id (O(log N) индексный поиск)
                 random_book = (
                     Book.objects.filter(id__gte=random_id)
