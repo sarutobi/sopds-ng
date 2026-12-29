@@ -146,11 +146,19 @@ class opdsFeed(Atom1Feed):
         if self.feed.get("searchTerm_url") is not None:
             self._add_link(
                 handler,
+                f"{self.feed['searchTerm_url']}{{searchTerms}}/",
+                "search",
+                OPDSLinkType.Navigation,
+            )
+            handler.characters("\n")
+            self._add_link(
+                handler,
                 self.feed["searchTerm_url"],
                 "search",
                 "application/opensearchdescription+xml",
             )
             handler.characters("\n")
+
         handler.characters("\n")
 
     def _item_authors(self, handler, item):
@@ -184,7 +192,7 @@ class opdsFeed(Atom1Feed):
         if self.feed.get("description_mime_type") is not None:
             content_type = self.feed["description_mime_type"]
         else:
-            content_type = "text/html"
+            content_type = "html"
         if item.get("description") is not None:
             handler.addQuickElement(
                 "content", item["description"], {"type": content_type}
@@ -488,9 +496,7 @@ class MainFeed(SOPDSBaseFeed):
                 {  # ty: ignore
                     "id": 6,
                     "title": _("%(username)s Book shelf")
-                    % (
-                        {"username": self.request.user.username}
-                    ),  # ty: ignore[unresolved-attribute]
+                    % ({"username": self.request.user.username}),  # ty: ignore[unresolved-attribute]
                     "link": "opds_catalog:bookshelf",
                     "descr": _("%(username)s books readed: %(bookshelf)s."),
                     "counters": {
@@ -630,7 +636,9 @@ class CatalogsFeed(SOPDSBaseFeed):
 
 def OpenSearch(request):
     """Выводим шаблон поиска."""
-    return render(request, "opensearch.html")
+    return render(
+        request, "opensearch.html", content_type="application/opensearchdescription+xml"
+    )
 
 
 class SearchTypesFeed(SOPDSBaseFeed):
@@ -746,7 +754,7 @@ class SearchBooksFeed(SOPDSBaseFeed):
             "searchTerm_url": "%s%s"
             % (reverse("opds_catalog:opensearch"), "{searchTerms}/"),
             "start_url": reverse("opds_catalog:main"),
-            "description_mime_type": "text/html",
+            "description_mime_type": "html",
             "prev_url": prev_url,
             "next_url": next_url,
         }
@@ -1129,9 +1137,7 @@ class BooksFeed(SOPDSBaseFeed):
         """Заголовок фида."""
         return f"{settings.TITLE} | {_('Select books by substring')}"
 
-    def get_object(
-        self, request, lang_code=0, chars=None
-    ):  # ty: ignore [invalid-method-override]
+    def get_object(self, request, lang_code=0, chars=None):  # ty: ignore [invalid-method-override]
         """Формирование шаблона названия книги."""
         self.lang_code = int(lang_code)
         if chars is None:
@@ -1184,9 +1190,7 @@ class AuthorsFeed(SOPDSBaseFeed):
         """Заголовок фида."""
         return f"{settings.TITLE} | {_('Select authors by substring')}"
 
-    def get_object(
-        self, request, lang_code=0, chars=None
-    ):  # ty: ignore [invalid-method-override]
+    def get_object(self, request, lang_code=0, chars=None):  # ty: ignore [invalid-method-override]
         """Формирование шаблона для поиска авторов."""
         self.lang_code = int(lang_code)
         if chars is None:
@@ -1255,9 +1259,7 @@ class SeriesFeed(SOPDSBaseFeed):
         """Заголовок фида серий."""
         return f"{settings.TITLE} | {_('Select series by substring')}"
 
-    def get_object(
-        self, request, lang_code=0, chars=None
-    ):  # ty: ignore[invalid-method-override]
+    def get_object(self, request, lang_code=0, chars=None):  # ty: ignore[invalid-method-override]
         """Получение основного объекта фида."""
         self.lang_code = int(lang_code)
         if chars is None:
@@ -1329,9 +1331,7 @@ class GenresFeed(SOPDSBaseFeed):
             _("Select genres (%s)") % (_("section") if obj == 0 else _("subsection")),
         )
 
-    def get_object(
-        self, request, section: int = 0
-    ):  # ty:ignore [invalid-method-override]
+    def get_object(self, request, section: int = 0):  # ty:ignore [invalid-method-override]
         """Получение данных фида."""
         if not isinstance(section, int):
             self.section_id = int(section)
