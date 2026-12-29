@@ -126,7 +126,10 @@ class TestBookServices:
         results = book_services.search_book(
             "d", str(book_with_relations.id), None, None
         )
-        assert results.count() == 1
+        # Группа дублей включает исходную книгу и её дубликат
+        assert results.count() == 2
+        # Исходная книга должна быть первой
+        assert list(results)[0].id == book_with_relations.id
 
     def test_author_books_count(self, book_with_relations):
         """Подсчёт книг автора."""

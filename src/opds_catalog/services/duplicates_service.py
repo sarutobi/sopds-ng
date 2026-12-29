@@ -27,24 +27,29 @@ class DuplicatesService:
     def _make_signature(book: Book) -> str:
         """Формирует сигнатуру книги для сравнения.
 
-        Использует ``search_full_name`` авторов вместо их ID,
-        чтобы сравнение было устойчиво при наличии разных записей
-        авторов с одинаковыми именами.
+        Использует ``search_title`` книги (нормализованное название в верхнем регистре)
+        и ``search_full_name`` авторов вместо их ID, чтобы сравнение было устойчиво
+        при наличии разных записей авторов с одинаковыми именами.
+
+        Единый критерий идентичности для сканнера, веб-интерфейса и фида.
 
         :param book: Книга для анализа.
-        :returns: Строка-сигнатура: ``title|lang|sorted_author_names``.
+        :returns: Строка-сигнатура: ``search_title|lang|sorted_author_names``.
         """
-        title = (book.title or "").lower().strip()
+        title = (book.search_title or (book.title or "").upper()).strip()
         lang = book.lang or ""
         author_names = sorted(book.authors.values_list("search_full_name", flat=True))
         return f"{title}|{lang}|{','.join(author_names)}"
 
     @staticmethod
     def find_doubles_for_book(book_id: int) -> QuerySet[Book]:
-        """Возвращает дубликаты для указанной книги.
+        """Возвращает всю группу дублей для указанной книги (включая её саму).
+
+        Группа дублей — все книги с тем же ``search_title``, ``lang`` и составом авторов.
+        Исходная книга входит в группу, чтобы веб-интерфейс мог отобразить её первой.
 
         :param book_id: Идентификатор книги.
-        :returns: QuerySet книг-дублей (без учёта текущей).
+        :returns: QuerySet книг-дублей (включая исходную книгу).
         """
         try:
             # Контракт: search_title хранится в верхнем регистре (book_writer.py:236).
@@ -58,7 +63,7 @@ class DuplicatesService:
 
         candidates = Book.objects.filter(
             lang=target_lang, search_title=book.search_title
-        ).exclude(id=book_id)
+        )
 
         ids = []
         for candidate in candidates:
@@ -77,7 +82,10 @@ class DuplicatesService:
         """Для каждого id книги возвращает id её первого дубля (если есть).
 
         Оптимизация: загружает книги из ``book_ids`` плюс их потенциальных
-        дублей (по ``title`` и ``lang``) одним запросом с ``prefetch_related``.
+        дублей (по ``search_title`` и ``lang``) одним запросом с ``prefetch_related``.
+
+        Исходная книга исключается из совпадений только по ``id`` (``cand.id != book.id``),
+        чтобы группа дублей целиком на одной странице фида получила ссылку на первый дубль.
 
         :param book_ids: Список идентификаторов книг.
         :returns: ``{book_id: first_double_id}`` — только для книг, у которых
@@ -102,7 +110,7 @@ class DuplicatesService:
         for book in target_books:
             query |= Q(search_title=book.search_title, lang=book.lang or "")
 
-        candidates = list(Book.objects.filter(query).exclude(id__in=book_ids))
+        candidates = list(Book.objects.filter(query))
 
         candidates_by_key: dict[tuple[str, str], list[Book]] = {}
         for cand in candidates:
@@ -119,7 +127,7 @@ class DuplicatesService:
                 cand_authors = set(
                     cand.authors.values_list("search_full_name", flat=True)
                 )
-                if cand_authors == target_authors:
+                if cand.id != book.id and cand_authors == target_authors:
                     result[book.id] = cand.id
                     break
 

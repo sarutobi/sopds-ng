@@ -7,7 +7,16 @@ from typing import Callable, NamedTuple, TypeVar
 from django.contrib.auth.models import User
 from django.core.exceptions import ImproperlyConfigured
 from django.core.paginator import Paginator
-from django.db.models import Count, IntegerField, Prefetch, Q, QuerySet, Value
+from django.db.models import (
+    Case,
+    Count,
+    IntegerField,
+    Prefetch,
+    Q,
+    QuerySet,
+    Value,
+    When,
+)
 from django.db.models.functions import Substr
 from django.utils.html import strip_tags
 from django.utils.translation import gettext as _
@@ -78,11 +87,26 @@ def find_book_doubles(
     """Поиск дубликатов книги.
 
     Делегирует в DuplicatesService для обеспечения единой логики
-    определения дублей.
+    определения дублей. Исходная книга возвращается первой в выдаче.
+
+    :param _: Флаг авторизации (не используется).
+    :param book_id: Идентификатор исходной книги.
+    :param __: Второй термин поиска (не используется).
+    :param ___: Пользователь (не используется).
+    :returns: QuerySet книг-дублей (включая исходную книгу первой).
     """
     from opds_catalog.services.duplicates_service import DuplicatesService
 
-    return DuplicatesService.find_doubles_for_book(to_int(book_id))
+    book_id_int = to_int(book_id)
+    qs = DuplicatesService.find_doubles_for_book(book_id_int)
+    # Аннотация для сортировки: исходная книга первой (0), остальные потом (1)
+    return qs.annotate(
+        _is_source=Case(
+            When(id=book_id_int, then=Value(0)),
+            default=Value(1),
+            output_field=IntegerField(),
+        )
+    ).order_by("_is_source", "id")
 
 
 def find_books_by_substring(

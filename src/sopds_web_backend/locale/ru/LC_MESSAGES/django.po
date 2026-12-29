@@ -146,6 +146,18 @@ msgstr "Дата правки:"
 msgid "Doubles for book:"
 msgstr "Дубликаты книги:"
 
+#: sopds_web_backend/templates/sopds_books.html:92
+msgid "%(count)s more variant"
+msgid_plural "%(count)s more variants"
+msgstr[0] "еще %(count)s вариант"
+msgstr[1] "еще %(count)s варианта"
+msgstr[2] "еще %(count)s вариантов"
+msgstr[3] "еще %(count)s варианта"
+
+#: sopds_web_backend/templates/sopds_books.html:74
+msgid "source"
+msgstr "исходная"
+
 #: sopds_web_backend/templates/sopds_books.html:91
 msgid "Read date:"
 msgstr "Дата прочтения:"

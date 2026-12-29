@@ -64,13 +64,13 @@ class TestMakeSignature:
     """Тесты формирования сигнатуры книги."""
 
     def test_signature_includes_title(self):
-        """Сигнатура содержит нормализованное название."""
+        """Сигнатура содержит нормализованное название (search_title в верхнем регистре)."""
         book = _make_book("Война и мир")
         sig = DuplicatesService._make_signature(book)
-        assert "война и мир" in sig
+        assert "ВОЙНА И МИР" in sig
 
     def test_signature_normalizes_case_and_whitespace(self):
-        """Сигнатура приводит к lowercase и убирает пробелы по краям."""
+        """Сигнатура использует search_title (верхний регистр) и убирает пробелы по краям."""
         b1 = _make_book("Война и мир")
         b2 = _make_book("  Война и мир  ")
         assert DuplicatesService._make_signature(
@@ -107,22 +107,26 @@ class TestFindDoublesForBook:
     """Тесты поиска дубликатов одной книги."""
 
     def test_finds_exact_double(self, catalog):
-        """Находит книгу с таким же названием и авторами."""
+        """Находит книгу с таким же названием и авторами (включая исходную)."""
         b1 = _make_book("Война и мир", author_names=["Толстой"], catalog=catalog)
         b2 = _make_book("Война и мир", author_names=["Толстой"], catalog=catalog)
 
         doubles = DuplicatesService.find_doubles_for_book(b1.id)
 
+        # Группа дублей включает исходную книгу и её дубликат
+        assert b1 in doubles
         assert b2 in doubles
-        assert b1 not in doubles
+        assert doubles.count() == 2
 
     def test_does_not_match_different_authors(self, catalog):
-        """Не считает дублями книги с разным составом авторов."""
+        """Не считает дублями книги с разным составом авторов (только исходная)."""
         b1 = _make_book("Война и мир", author_names=["Толстой"], catalog=catalog)
         _make_book("Война и мир", author_names=["Другой автор"], catalog=catalog)
 
         doubles = DuplicatesService.find_doubles_for_book(b1.id)
-        assert doubles.count() == 0
+        # Возвращается только исходная книга (группаsize=1, дублей нет)
+        assert doubles.count() == 1
+        assert b1 in doubles
 
     def test_does_not_match_different_language(self, catalog):
         """Книги на разных языках не считаются дублями."""
@@ -134,14 +138,18 @@ class TestFindDoublesForBook:
         )
 
         doubles = DuplicatesService.find_doubles_for_book(b_ru.id)
-        assert doubles.count() == 0
+        # Возвращается только исходная книга (разные языки — не дубли)
+        assert doubles.count() == 1
+        assert b_ru in doubles
 
     def test_returns_empty_when_no_doubles(self, catalog):
-        """Если дублей нет — возвращается пустой QuerySet."""
+        """Если дублей нет — возвращается только исходная книга."""
         b1 = _make_book("Уникальная книга", catalog=catalog)
 
         doubles = DuplicatesService.find_doubles_for_book(b1.id)
-        assert doubles.count() == 0
+        # Возвращается только исходная книга (дублей нет)
+        assert doubles.count() == 1
+        assert b1 in doubles
 
     def test_nonexistent_book_returns_empty(self):
         """Несуществующий book_id не вызывает ошибку."""

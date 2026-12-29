@@ -49,7 +49,7 @@ class TestBooksFeedDuplicates:
     """Тесты формирования OPDS-фида для книг с дублями."""
 
     def test_doubles_link_uses_real_count(self, root_catalog):
-        """Ссылка на дубликаты использует количество дублей из сервиса."""
+        """Ссылка на дубликаты использует количество дублей из сервиса (включая исходную)."""
         # Создаём книгу и её дубликат
         b1 = _make_book(
             "Война и мир",
@@ -62,9 +62,9 @@ class TestBooksFeedDuplicates:
             catalog=root_catalog,
         )
 
-        # Получаем дублей через сервис
+        # Получаем дублей через сервис (группа включает исходную книгу)
         doubles = DuplicatesService.find_doubles_for_book(b1.id)
-        assert doubles.count() == 1
+        assert doubles.count() == 2
 
     def test_no_duplicates_when_languages_differ(self, root_catalog):
         """Книги на разных языках не считаются дублями в OPDS-фиде."""
@@ -82,4 +82,26 @@ class TestBooksFeedDuplicates:
         )
 
         doubles = DuplicatesService.find_doubles_for_book(b_ru.id)
-        assert doubles.count() == 0
+        # Возвращается только исходная книга (разные языки — не дубли)
+        assert doubles.count() == 1
+
+    def test_feed_group_on_one_page_gets_link(self, root_catalog):
+        """Группа дублей целиком на одной странице фида получает ссылку на первый дубль."""
+        # Создаём группу из 3 дублей на одной странице
+        b1 = _make_book("Война и мир", author_names=["Толстой"], catalog=root_catalog)
+        b2 = _make_book("Война и мир", author_names=["Толстой"], catalog=root_catalog)
+        b3 = _make_book("Война и мир", author_names=["Толстой"], catalog=root_catalog)
+
+        # Имитируем страницу фида с этой группой
+        book_ids = [b1.id, b2.id, b3.id]
+        result = DuplicatesService.find_first_double_ids(book_ids)
+
+        # Каждая книга должна получить ссылку на первый дубль (не на себя)
+        assert b1.id in result
+        assert result[b1.id] != b1.id  # не сама на себя
+        assert result[b2.id] != b2.id
+        assert result[b3.id] != b3.id
+        # Все ссылки должны вести на книги из группы
+        assert result[b1.id] in [b1.id, b2.id, b3.id]
+        assert result[b2.id] in [b1.id, b2.id, b3.id]
+        assert result[b3.id] in [b1.id, b2.id, b3.id]

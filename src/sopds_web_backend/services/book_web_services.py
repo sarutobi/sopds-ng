@@ -42,6 +42,10 @@ def get_search_books_context(request, params: dict) -> dict:
     )
 
     # Формируем итоговый контекст
+    doubles_source_id = None
+    if params["searchtype"] == "d":
+        doubles_source_id = to_int(params["searchterms"])
+
     context = {
         "books": items,
         "paginator": op,
@@ -53,6 +57,7 @@ def get_search_books_context(request, params: dict) -> dict:
         "current": "search",
         "cache_id": f"{params['searchterms']}:{params['searchtype']}:{op['number']}",
         "cache_t": 0 if search_res.is_bookshelf else catalog_config.CACHE_TIME,
+        "doubles_source_id": doubles_source_id,
     }
 
     return context
